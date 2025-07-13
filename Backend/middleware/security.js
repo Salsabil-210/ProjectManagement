@@ -1,6 +1,28 @@
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
 
+// API Key validation middleware
+const validateApiKey = (req, res, next) => {
+    const apiKey = req.header('X-API-Key') || req.header('x-api-key');
+    
+    if (!apiKey) {
+        return res.status(401).json({
+            success: false,
+            message: 'API key is required'
+        });
+    }
+    
+    // Check if API key matches the expected value
+    if (apiKey !== process.env.API_KEY) {
+        return res.status(401).json({
+            success: false,
+            message: 'Invalid API key'
+        });
+    }
+    
+    next();
+};
+
 
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, 
@@ -57,5 +79,6 @@ module.exports = {
     loginLimiter,
     registerLimiter,
     apiLimiter,
-    securityHeaders
+    securityHeaders,
+    validateApiKey
 }; 

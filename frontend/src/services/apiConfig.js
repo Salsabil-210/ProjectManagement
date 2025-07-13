@@ -1,5 +1,8 @@
 export const API_URL = "http://localhost:3000/api";
 
+// API Key for authentication
+export const API_KEY = process.env.REACT_APP_API_KEY || "your_api_key_here";
+
 export const API_ENDPOINTS = {
   REGISTER: "/auth/register",
   LOGIN: "/auth/login",

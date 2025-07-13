@@ -14,7 +14,8 @@ const {
     loginLimiter, 
     registerLimiter, 
     apiLimiter, 
-    securityHeaders 
+    securityHeaders,
+    validateApiKey
 } = require('./middleware/security');
 
 const authRoutes = require('./routes/authRoutes');
@@ -122,9 +123,10 @@ app.get('/health', async (req, res) => {
     }
 });
 
-app.use('/api/auth', authRoutes);
-app.use('/api/projects', projectRoutes); 
-app.use('/api/tasks',taskRoutes);
+// Apply API key validation to all API routes
+app.use('/api/auth', validateApiKey, authRoutes);
+app.use('/api/projects', validateApiKey, projectRoutes); 
+app.use('/api/tasks', validateApiKey, taskRoutes);
 
 app.use((err, req, res, next) => {
     console.error('Unhandled error:', err);

@@ -19,14 +19,21 @@ const logger = winston.createLogger({
     ],
 });
 
-const generateToken = (userId) => 
-    jwt.sign(
-        { user: userId }, 
-        process.env.JWT_SECRET, 
-        { 
-        expiresIn: process.env.JWT_EXPIRES_IN 
-        }
+const accesstoken = (userId) => {
+    return jwt.sign(
+      { user: userId },                     
+      process.env.JWT_SECRET,              
+      { expiresIn: '15m' }                
     );
+  };
+  
+  const refreshtoken = (userId) => {
+    return jwt.sign(
+        { user: userId },
+        process.env.REFRESH_TOKEN_SECRET,
+        { expiresIn: '7d' }
+    );
+};
 
 const verifyToken = () => {
     
@@ -143,9 +150,10 @@ exports.loginUser = async (req, res) => {
 
         failedLoginAttempts[email] = 0;
 
-        const token = generateToken(user.id);
+        const accesstoken = accesstoken(user.id);
+        const refreshtoken = refreshtoken(user.id);
 
-        res.cookie('token', token,{
+        res.cookie('accesstoken', token,{
             httpOnly: true,
             secure:process.env.NODE_ENV === 'production',
             sameSite: 'strict',
@@ -159,7 +167,8 @@ exports.loginUser = async (req, res) => {
             message: 'Login successful',
             data: userWithoutPassword,
             is_admin :user.is_admin,
-            token
+            accesstoken,
+            refreshtoken
         });
 
     } catch (error) {
@@ -173,17 +182,25 @@ exports.loginUser = async (req, res) => {
 
 exports.logout = async (req, res) => {
     try {
-        let token;
-        if (req.cookies && req.cookies.token) {
-            token = req.cookies.token;
+    const {refreshtoken } = req.cookies;
+    let accesstoken;
+
+        if (req.cookies && req.cookies.accesstoken) {
+            accesstoken = req.cookies.accesstoken;
         }
         if (!token && req.body && req.body.token) {
             token = req.body.token;
         }
-        if (token) {
-            tokenBlacklist.add(token);
+        if (accesstoken) {
+            tokenBlacklist.add(accesstoken);
         }
-        res.clearCookie('token', {
+        res.clearCookie('accesstoken', {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'strict'
+        });
+
+        res.clerCookie ('refreshtoken',{
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'strict'

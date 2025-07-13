@@ -257,14 +257,24 @@ exports.updatesUsertatus = async(req,res) =>{
 }
 
 exports.getTasks = async (req, res) => {
-  const tasks = await db.query('SELECT * FROM tasks');
-  res.json({ success: true, data: tasks.rows });
+  const tasks = await db.query(
+    'SELECT * FROM tasks'
+);
+  res.status(200).json({
+     success: true,
+     data: tasks.rows
+     });
 };
 
 exports.getTasksByProject = async (req, res) => {
   const { projectId } = req.params;
-  const tasks = await db.query('SELECT * FROM tasks WHERE project_id = $1', [projectId]);
-  res.json({ success: true, data: tasks.rows });
+  const tasks = await db.query(
+    'SELECT * FROM tasks WHERE project_id = $1',
+     [projectId]);
+    res.status(200).json({ 
+    success: true,
+    data: tasks.rows 
+    });
 };
 
 

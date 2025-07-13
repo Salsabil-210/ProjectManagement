@@ -12,7 +12,6 @@ async function isUsersExisting(user_ids) {
     return result.rows.length === user_ids.length;
 }
 
-
  async function isProjectExisting(project_id){
     const projectExist = await db.query(
         `SELECT id FROM projects WHERE id =$1`,
@@ -20,8 +19,6 @@ async function isUsersExisting(user_ids) {
     );
     return projectExist.rows.length > 0;
 }
-
-
 
 exports.addProject = async (req, res) => {
     try {
