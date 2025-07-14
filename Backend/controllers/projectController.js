@@ -53,7 +53,9 @@ exports.addProject = async (req, res) => {
         res.status(201).json({
              success: true,
               message: 'Project added successfully.',
-               data: newProject.rows[0] });
+               data: newProject.rows[0],
+             user_ids});
+             
     } catch (error) {
         console.error('Error creating project:', error);
         res.status(500).json({ success: false, message: 'Error creating project.' });
@@ -89,23 +91,42 @@ exports.updateProject = async (req, res) => {
         const { id } = req.params;
 
         if (!name || !description || !start_date || !end_date || !user_ids || !Array.isArray(user_ids) || user_ids.length === 0) {
-            return res.status(400).json({ success: false, message: 'All fields and at least one user are required.' });
+            return res.status(400).json({ 
+                success: false, 
+                message: 'All fields and at least one user are required.' 
+            });
         }
+       if(!(await isProjectExisting(id))){
+        return res.status(404).json({
+            sucess:false,
+            message: `This project Id Doesn't exist`
+        });
 
+       }
         await db.query(
             `UPDATE projects SET name = $1, description = $2, start_date = $3, end_date = $4 WHERE id = $5`,
             [name, description, start_date, end_date, id]
         );
 
-        await db.query('DELETE FROM project_users WHERE project_id = $1', [id]);
+        await db.query('DELETE FROM project_users WHERE project_id = $1', 
+            [id]);
         for (const userId of user_ids) {
-            await db.query('INSERT INTO project_users (project_id, user_id) VALUES ($1, $2)', [id, userId]);
+          updatedproject = await db.query('INSERT INTO project_users (project_id, user_id) VALUES ($1, $2)',
+                 [id, userId]);
         }
 
-        res.status(200).json({ success: true, message: 'Project updated successfully' });
+        res.status(200).json({
+             success: true, 
+             message: 'Project updated successfully', 
+             data: updatedproject.rows[0],
+            user_ids
+            });
+            
     } catch (error) {
         console.error('Error updating project:', error);
-        res.status(500).json({ success: false, message: 'Internal server error' });
+        res.status(500).json({
+             success: false,
+             message: 'Internal server error' });
     }
 };
 

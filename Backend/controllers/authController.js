@@ -19,7 +19,7 @@ const logger = winston.createLogger({
     ],
 });
 
-const accesstoken = (userId) => {
+const generateAccessToken = (userId) => {
     return jwt.sign(
       { user: userId },                     
       process.env.JWT_SECRET,              
@@ -27,7 +27,7 @@ const accesstoken = (userId) => {
     );
   };
   
-  const refreshtoken = (userId) => {
+  const generateRefreshToken = (userId) => {
     return jwt.sign(
         { user: userId },
         process.env.REFRESH_TOKEN_SECRET,
@@ -92,7 +92,7 @@ exports.register = async (req, res) => {
         );
         
         const user = newUser.rows[0];
-        const token = generateToken(user.id);
+        const token = generateAccessToken(user.id);
 
         res.status(201).json({
             success: true,
@@ -150,10 +150,10 @@ exports.loginUser = async (req, res) => {
 
         failedLoginAttempts[email] = 0;
 
-        const accesstoken = accesstoken(user.id);
-        const refreshtoken = refreshtoken(user.id);
+        const accesstoken = generateAccessToken(user.id);
+        const refreshtoken = generateRefreshToken(user.id);
 
-        res.cookie('accesstoken', token,{
+        res.cookie('accesstoken', accesstoken,{
             httpOnly: true,
             secure:process.env.NODE_ENV === 'production',
             sameSite: 'strict',
@@ -188,25 +188,25 @@ exports.logout = async (req, res) => {
         if (req.cookies && req.cookies.accesstoken) {
             accesstoken = req.cookies.accesstoken;
         }
-        if (!token && req.body && req.body.token) {
-            token = req.body.token;
+        if (!accesstoken && req.body && req.body.accesstoken) {
+            accesstoken = req.body.accesstoken;
         }
         if (accesstoken) {
             tokenBlacklist.add(accesstoken);
         }
-        res.clearCookie('accesstoken', {
+        res.clearCookie('accesstoken',accesstoken,{
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'strict'
         });
 
-        res.clerCookie ('refreshtoken',{
+        res.clearCookie ('refreshtoken',refreshtoken,{
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'strict'
         });
 
-        res.json({
+        res.status(200).json({
             success: true,
             message: 'Logged out successfully'
         });
@@ -232,6 +232,7 @@ exports.updateUsers = async (req, res) => {
                 'SELECT id FROM users WHERE email = $1 AND id != $2',
                 [email, userId]
             );
+            
             if (existingUser.rows.length > 0) {
                 return res.status(400).json({
                     success: false,
@@ -740,5 +741,6 @@ exports.getAllUsers = async (req, res) => {
         });
     }
 };
+
 
 

@@ -17,11 +17,12 @@ const {
     securityHeaders,
     validateApiKey
 } = require('./middleware/security');
-
 const authRoutes = require('./routes/authRoutes');
 const projectRoutes = require('./routes/projectRoutes');
 const authController = require('./controllers/authController');
 const taskRoutes = require('./routes/taskRoutes');
+const apikeyMiddleware = require('./middleware/apiKeyMiddleware');
+
 
 const app = express();
 
@@ -56,7 +57,6 @@ io.on('connection', (socket) => {
         console.log('User disconnected:', socket.id);
     });
 });
-
 
 app.use(cookie());
 app.use(securityHeaders);
@@ -124,9 +124,9 @@ app.get('/health', async (req, res) => {
 });
 
 // Apply API key validation to all API routes
-app.use('/api/auth', validateApiKey, authRoutes);
-app.use('/api/projects', validateApiKey, projectRoutes); 
-app.use('/api/tasks', validateApiKey, taskRoutes);
+app.use('/api/auth', apikeyMiddleware, authRoutes);
+app.use('/api/projects', apikeyMiddleware, projectRoutes); 
+app.use('/api/tasks', apikeyMiddleware, taskRoutes);
 
 app.use((err, req, res, next) => {
     console.error('Unhandled error:', err);

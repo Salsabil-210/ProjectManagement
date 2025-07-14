@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { logoutUser, adduser, getAllUsers, deleteUser } from '../services/authApi';
+import { logoutUser, addUser, getAllUsers, deleteUser } from '../services/authApi';
 import { getProjects, addProject, updateProject, deleteProject } from '../services/projectApi';
 import AddTaskModal from '../components/AddTaskModal';
 import { getTasks } from '../services/tasksApi';
@@ -107,7 +107,7 @@ const Home = () => {
     e.preventDefault();
     try {
       setLoading(true);
-      const response = await adduser(formData);
+      const response = await addUser(formData);
       if (response.success) {
         setShowAddModal(false);
         setFormData({ name: '', surname: '', email: '', password: '', is_admin: false });

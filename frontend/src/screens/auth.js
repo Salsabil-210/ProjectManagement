@@ -14,7 +14,7 @@ const Auth = () => {
     setError('');
     try {
       await loginUser(username, password);
-      navigate('/home'); // Redirect after successful login
+      navigate('/home');
     } catch (err) {
       setError('Login failed! Please check your credentials.');
     }

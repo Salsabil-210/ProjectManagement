@@ -4,28 +4,28 @@ const cookie = require('cookie-parser');
 const tokenBlacklist = new Set();
 
 const authenticateToken = async (req, res, next) => {
-    let token;
+    let accessToken;
     if (req.header("Authorization")) {
-        token = req.header("Authorization").replace("Bearer ", "");
-    } else if (req.cookies && req.cookies.token) {
-        token = req.cookies.token;
+        accessToken = req.header("Authorization").replace("Bearer ", "");
+    } else if (req.cookies && req.cookies.accessToken) {
+        accessToken = req.cookies.accessToken;
     }
 
-    if (!token) {
+    if (!accessToken) {
         return res.status(401).json({ 
             success: false,
-            message: "Access denied. No token provided" 
+            message: "Access denied. No access token provided" 
         });
     }
 
     try {
-        const secretkey = process.env.JWT_SECRET;
-        const decoded =jwt.verify(token,secretkey);
+        const secretKey = process.env.JWT_SECRET;
+        const decoded = jwt.verify(accessToken, secretKey);
 
-        if (tokenBlacklist.has(token)) {
+        if (tokenBlacklist.has(accessToken)) {
             return res.status(401).json({
                 success: false,
-                message: 'Token has been invalidated. Please log in again.'
+                message: 'Access token has been invalidated. Please log in again.'
             });
         }
 
@@ -47,9 +47,17 @@ const authenticateToken = async (req, res, next) => {
         next();
     } catch (error) {
         console.error('Authentication error:', error);
+        
+        if (error.name === 'TokenExpiredError') {
+            return res.status(401).json({
+                success: false,
+                message: "Access token expired. Please refresh your token."
+            });
+        }
+        
         res.status(401).json({
             success: false,
-            message: "Invalid or expired token."
+            message: "Invalid access token."
         });
     }
 };
