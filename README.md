@@ -1,23 +1,34 @@
 # Task Management System
 
-نظام إدارة المهام مع واجهة ويب حديثة وخادم خلفي قوي.
+A modern, full-stack Task Management System with a sleek web interface and robust backend. Easily manage users, projects, and tasks with advanced security and seamless user experience.
 
-## المتطلبات
+## Features
 
-- Node.js (v14 أو أحدث)
+- ✅ User authentication (login & logout)
+- ✅ User management
+- ✅ Project management
+- ✅ Task management
+- ✅ Modern, responsive UI
+- ✅ High security with API keys
+- ✅ PostgreSQL database integration
+
+## Requirements
+
+- Node.js (v14 or higher)
 - PostgreSQL
-- npm أو yarn
+- npm or yarn
 
-## التثبيت والتشغيل
+## Getting Started
 
-### 1. إعداد قاعدة البيانات
+### 1. Database Setup
+
+Create a PostgreSQL database named `task_management`:
 
 ```bash
-# إنشاء قاعدة بيانات PostgreSQL
 createdb task_management
 ```
 
-### 2. تشغيل الخادم الخلفي
+### 2. Backend Setup
 
 ```bash
 cd backend
@@ -25,9 +36,9 @@ npm install
 npm start
 ```
 
-الخادم سيعمل على المنفذ 5000
+The backend server will run on [http://localhost:5000](http://localhost:5000)
 
-### 3. تشغيل التطبيق الأمامي
+### 3. Frontend Setup
 
 ```bash
 cd frontend
@@ -35,24 +46,38 @@ npm install
 npm start
 ```
 
-التطبيق سيعمل على المنفذ 3000
+## Project Structure
 
-## الميزات
+```
+Backend/    # Node.js Express backend (API, DB, Auth)
+frontend/   # React frontend (UI, API calls)
+```
 
-- ✅ تسجيل الدخول والخروج
-- ✅ إدارة المستخدمين
-- ✅ إدارة المشاريع
-- ✅ إدارة المهام
-- ✅ واجهة مستخدم حديثة
-- ✅ أمان عالي مع API keys
-- ✅ قاعدة بيانات PostgreSQL
+## Screenshots
 
-## API Key
+> _Add screenshots of the application here_
 
-API Key المستخدم: `your-secret-api-key-123`
+## Troubleshooting
 
-## الروابط
+- Ensure PostgreSQL is running and accessible.
+- Check that environment variables (e.g., DB credentials, API keys) are set correctly.
+- Use `npm install` in both backend and frontend before starting servers.
+- For port conflicts, change the default ports in configuration files.
 
-- التطبيق الأمامي: http://localhost:3000
-- الخادم الخلفي: http://localhost:5000
-- وثائق API: http://localhost:5000/health 
+## Contributing
+
+Contributions are welcome! To contribute:
+1. Fork the repository
+2. Create a new branch (`git checkout -b feature/your-feature`)
+3. Commit your changes (`git commit -am 'Add new feature'`)
+4. Push to the branch (`git push origin feature/your-feature`)
+5. Open a Pull Request
+
+## License
+
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+## Contact
+
+For questions, suggestions, or support, please open an issue or contact the maintainer at: [sosokhaled528@gmail.com]
+
