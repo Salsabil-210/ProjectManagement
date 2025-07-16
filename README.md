@@ -55,7 +55,8 @@ frontend/   # React frontend (UI, API calls)
 
 ## Screenshots
 
-> _Add screenshots of the application here_
+<img width="908" height="744" alt="image" src="https://github.com/user-attachments/assets/86d7c4c7-e73e-4a47-ab78-c3241180798c" />
+
 
 ## Troubleshooting
 
