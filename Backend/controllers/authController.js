@@ -742,5 +742,43 @@ exports.getAllUsers = async (req, res) => {
     }
 };
 
+exports.refreshToken = async (req, res) => {
+    try {
+        const { refreshtoken } = req.cookies;
+        if (!refreshtoken) {
+            return res.status(401).json({
+                success: false,
+                message: 'No refresh token provided'
+            });
+        }
+        let payload;
+        try {
+            payload = jwt.verify(refreshtoken, process.env.REFRESH_TOKEN_SECRET);
+        } catch (err) {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid or expired refresh token'
+            });
+        }
+        const newAccessToken = generateAccessToken(payload.user);
+        res.cookie('accesstoken', newAccessToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'strict',
+            maxAge: 20 * 60 * 60 * 1000
+        });
+        res.status(200).json({
+            success: true,
+            accesstoken: newAccessToken
+        });
+    } catch (error) {
+        console.error('Refresh token error:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Internal server error'
+        });
+    }
+};
+
 
 

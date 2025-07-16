@@ -4,7 +4,8 @@ const AddUser = require('../controllers/authController');
 
 async function isUsersExisting(user_ids) {
     if (!Array.isArray(user_ids)) user_ids = [user_ids];
-    if (user_ids.length === 0) return false;
+    if (user_ids.length === 0) 
+        return false;
     const result = await db.query(
         `SELECT id FROM users WHERE id = ANY($1::int[])`,
         [user_ids]

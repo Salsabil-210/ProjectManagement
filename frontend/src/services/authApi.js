@@ -1,140 +1,182 @@
 import axios from 'axios';
 import { API_URL, API_ENDPOINTS, API_KEY } from './apiConfig';
 
-// إنشاء instance مخصصة لـ axios مع إعدادات أساسية
 const apiClient = axios.create({
   baseURL: API_URL,
-  timeout: 10000, // 10 ثواني كحد أقصى للانتظار
+  timeout: 15000, 
   headers: {
     'Content-Type': 'application/json',
-    'x-api-key': API_KEY
-  }
+  },
+  withCredentials: false 
 });
 
-// Interceptor لإضافة token للطلبات المصدّقة
-apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token && !config.headers.Authorization) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-}, (error) => {
-  return Promise.reject(error);
-});
-
-// Interceptor للتعامل مع الأخطاء العامة
-apiClient.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response && error.response.status === 401) {
-      // توجيه المستخدم لصفحة Login في حالة انتهاء صلاحية الـ token
-      localStorage.removeItem('token');
-      window.location.href = '/login';
+apiClient.interceptors.request.use(
+  (config) => {
+    if (API_KEY) {
+      config.headers['X-API-Key'] = API_KEY;
+      config.headers['x-api-key'] = API_KEY; 
     }
+    
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    
+    if (config.data && typeof config.data !== 'string') {
+      config.data = JSON.stringify(config.data);
+    }
+    
+    console.log('Making request to:', config.url);
+    console.log('Request method:', config.method);
+    console.log('Request data:', config.data);
+    console.log('Request headers:', config.headers);
+    
+    return config;
+  },
+  (error) => {
+    console.error('Request interceptor error:', error);
     return Promise.reject(error);
   }
 );
 
-const handleResponse = (response) => {
-  if (response.data && response.data.token) {
-    localStorage.setItem('token', response.data.token);
+apiClient.interceptors.response.use(
+  (response) => {
+    console.log('Response received:', response.status, response.data);
+    return response;
+  },
+  (error) => {
+    console.error('Response error:', error);
+    
+    if (error.code === 'ECONNABORTED') {
+      console.error('Request timeout');
+    } else if (error.response) {
+      const { status, data } = error.response;
+      console.error(`Server error ${status}:`, data);
+      
+      if (status === 401) {
+        localStorage.removeItem('token');
+        if (window.location.pathname !== '/login' && window.location.pathname !== '/') {
+          window.location.href = '/login';
+        }
+      }
+    } else if (error.request) {
+      console.error('Network error - no response received');
+    } else {
+      console.error('Request setup error:', error.message);
+    }
+    
+    return Promise.reject(error);
   }
-  return response.data;
+);
+
+const makeRequest = async (requestFn, maxRetries = 3) => {
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      const response = await requestFn();
+      
+      if (response.data && response.data.token) {
+        localStorage.setItem('token', response.data.token);
+      }
+      
+      return response.data;
+    } catch (error) {
+      console.error(`Request attempt ${i + 1} failed:`, error);
+      
+      if (i === maxRetries - 1) {
+        if (error.response) {
+          const errorData = error.response.data;
+          throw errorData || { message: `Server error: ${error.response.status}` };
+        } else if (error.request) {
+          throw { message: 'Network error - please check your connection' };
+        } else if (error.code === 'ECONNABORTED') {
+          throw { message: 'Request timeout - please try again' };
+        } else {
+          throw { message: error.message || 'An unexpected error occurred' };
+        }
+      }
+      
+      const delay = Math.pow(2, i) * 1000;
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
 };
 
-const handleError = (error) => {
-  console.error('API Error:', error);
-  throw error.response?.data || { message: 'An unexpected error occurred' };
+const ensureJsonFormat = (data) => {
+  if (typeof data === 'string') {
+    try {
+      return JSON.parse(data);
+    } catch {
+      return data;
+    }
+  }
+  return data;
 };
 
 export const registerUser = async (userData) => {
-  try {
-    const response = await apiClient.post(API_ENDPOINTS.REGISTER, userData);
-    return handleResponse(response);
-  } catch (error) {
-    handleError(error);
-  }
+  const data = ensureJsonFormat(userData);
+  return makeRequest(() => apiClient.post(API_ENDPOINTS.REGISTER, data));
 };
 
 export const loginUser = async (credentials) => {
   try {
-    const response = await apiClient.post(API_ENDPOINTS.LOGIN, credentials);
-    return handleResponse(response);
+    const response = await apiClient.post(API_ENDPOINTS.LOGIN, {
+      email: credentials.email,
+      password: credentials.password
+    });
+    
+    if (response.data && response.data.accesstoken) {
+      localStorage.setItem('token', response.data.accesstoken);
+      return response.data;
+    }
+    throw new Error('Invalid response from server');
   } catch (error) {
-    handleError(error);
+    console.error('Login error:', error);
+    throw error;
   }
 };
 
 export const forgotPassword = async (email) => {
-  try {
-    const response = await apiClient.post(API_ENDPOINTS.FORGOT_PASSWORD, { email });
-    return handleResponse(response);
-  } catch (error) {
-    handleError(error);
-  }
+  // Ensure email is sent as proper JSON object
+  const data = typeof email === 'string' ? { email } : ensureJsonFormat(email);
+  console.log('Sending forgot password request with data:', data);
+  return makeRequest(() => apiClient.post(API_ENDPOINTS.FORGOT_PASSWORD, data));
 };
 
 export const verifyResetCode = async ({ email, code }) => {
-  try {
-    const response = await apiClient.post(API_ENDPOINTS.VERIFY_RESET_CODE, { email, code });
-    return handleResponse(response);
-  } catch (error) {
-    handleError(error);
-  }
+  const data = { email, code };
+  return makeRequest(() => apiClient.post(API_ENDPOINTS.VERIFY_RESET_CODE, data));
 };
 
 export const setNewPassword = async ({ email, code, newPassword }) => {
-  try {
-    const response = await apiClient.post(API_ENDPOINTS.RESET_PASSWORD, { email, code, newPassword });
-    return handleResponse(response);
-  } catch (error) {
-    handleError(error);
-  }
+  const data = { email, code, newPassword };
+  return makeRequest(() => apiClient.post(API_ENDPOINTS.RESET_PASSWORD, data));
 };
 
 export const addUser = async (userData) => {
-  try {
-    const response = await apiClient.post(API_ENDPOINTS.ADD_USER, userData);
-    return handleResponse(response);
-  } catch (error) {
-    handleError(error);
-  }
+  const data = ensureJsonFormat(userData);
+  return makeRequest(() => apiClient.post(API_ENDPOINTS.ADD_USER, data));
 };
 
 export const getAllUsers = async () => {
-  try {
-    const response = await apiClient.get(API_ENDPOINTS.GET_ALL_USERS);
-    return handleResponse(response);
-  } catch (error) {
-    handleError(error);
-  }
+  return makeRequest(() => apiClient.get(API_ENDPOINTS.GET_ALL_USERS));
 };
 
 export const updateUser = async (userId, userData) => {
-  try {
-    const response = await apiClient.put(`${API_ENDPOINTS.UPDATE_USER}/${userId}`, userData);
-    return handleResponse(response);
-  } catch (error) {
-    handleError(error);
-  }
+  const data = ensureJsonFormat(userData);
+  return makeRequest(() => apiClient.put(`${API_ENDPOINTS.UPDATE_USER}/${userId}`, data));
 };
 
 export const deleteUser = async (userId) => {
-  try {
-    const response = await apiClient.delete(`${API_ENDPOINTS.DELETE_USER}/${userId}`);
-    return handleResponse(response);
-  } catch (error) {
-    handleError(error);
-  }
+  return makeRequest(() => apiClient.delete(`${API_ENDPOINTS.DELETE_USER}/${userId}`));
 };
 
 export const logoutUser = async () => {
   try {
     const response = await apiClient.post(API_ENDPOINTS.LOGOUT);
     localStorage.removeItem('token');
-    return handleResponse(response);
+    return response.data;
   } catch (error) {
     localStorage.removeItem('token');
-    handleError(error);
+    throw error;
   }
 };

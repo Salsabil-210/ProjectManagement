@@ -10,8 +10,7 @@ router.put("/updatetask/:id", authenticateToken, isAdmin, taskcontroller.updateT
 router.delete("/deletetask/:id",authenticateToken,isAdmin,taskcontroller.deleteTask);
 router.post("/userstatus",authenticateToken,taskcontroller.userStatustask);
 router.put("/updatestatus/:id",authenticateToken,taskcontroller.updatesUsertatus);
-router.get("/gettasks", authenticateToken, taskcontroller.getTasks); // لجلب كل المهام
-// أو لجلب مهام مشروع معين
+router.get("/gettasks", authenticateToken, taskcontroller.getTasks); 
 router.get("/gettasks/:projectId", authenticateToken, taskcontroller.getTasksByProject);
 
 module.exports = router;

@@ -59,6 +59,15 @@ const Home = () => {
   useEffect(() => {
     fetchUsers();
   }, []);
+  
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      navigate('/login');
+    } else {
+      fetchUsers();
+    }
+  }, [navigate]);
 
   useEffect(() => {
     if (activeMenu === 'project') {

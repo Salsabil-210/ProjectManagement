@@ -20,6 +20,7 @@ router.post('/logout', authenticateToken ,userController.logout);
 router.post('/forgot-password', userController.forgotPassword);
 router.post('/verify-reset-code', userController.verifyResetCode);
 router.post('/set-new-password', userController.setNewPassword);
+router.post('/refresh-token', require('../controllers/authController').refreshToken);
 
 router.post('/addUser', authenticateToken, isAdmin, userController.addUser);
 router.put("/updateUser/:id", authenticateToken, isAdmin, userController.updateUsers);

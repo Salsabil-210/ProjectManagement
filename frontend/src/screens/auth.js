@@ -13,10 +13,18 @@ const Auth = () => {
     e.preventDefault();
     setError('');
     try {
-      await loginUser(username, password);
-      navigate('/home');
+      const response = await loginUser({
+        email: username,
+        password: password
+      });
+      
+      if (response && response.success) {
+        navigate('/Home');
+      } else {
+        setError('Login failed! Please check your credentials.');
+      }
     } catch (err) {
-      setError('Login failed! Please check your credentials.');
+      setError(err.message || 'Login failed! Please check your credentials.');
     }
   };
 
