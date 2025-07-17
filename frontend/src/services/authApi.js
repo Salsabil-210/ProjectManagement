@@ -49,6 +49,7 @@ apiClient.interceptors.response.use(
     
     if (error.code === 'ECONNABORTED') {
       console.error('Request timeout');
+      return Promise.reject({ message: 'Request timeout. Please try again.' });
     } else if (error.response) {
       const { status, data } = error.response;
       console.error(`Server error ${status}:`, data);
@@ -56,16 +57,19 @@ apiClient.interceptors.response.use(
       if (status === 401) {
         localStorage.removeItem('token');
         if (window.location.pathname !== '/login' && window.location.pathname !== '/') {
-          window.location.href = '/login';
+          window.location.href = '/';
         }
       }
+      
+      // Return the error data if available
+      return Promise.reject(data || { message: `Server error: ${status}` });
     } else if (error.request) {
       console.error('Network error - no response received');
+      return Promise.reject({ message: 'Network error. Please check your connection.' });
     } else {
       console.error('Request setup error:', error.message);
+      return Promise.reject({ message: error.message || 'An unexpected error occurred.' });
     }
-    
-    return Promise.reject(error);
   }
 );
 
@@ -124,10 +128,10 @@ export const loginUser = async (credentials) => {
       password: credentials.password
     });
     
-    if (response.data && response.data.accesstoken) {
-      localStorage.setItem('token', response.data.accesstoken);
-      return response.data;
-    }
+if (response.data && response.data.accesstoken) {
+  localStorage.setItem('token', response.data.accesstoken); 
+  return response.data;
+}
     throw new Error('Invalid response from server');
   } catch (error) {
     console.error('Login error:', error);
@@ -136,20 +140,66 @@ export const loginUser = async (credentials) => {
 };
 
 export const forgotPassword = async (email) => {
-  // Ensure email is sent as proper JSON object
-  const data = typeof email === 'string' ? { email } : ensureJsonFormat(email);
-  console.log('Sending forgot password request with data:', data);
-  return makeRequest(() => apiClient.post(API_ENDPOINTS.FORGOT_PASSWORD, data));
+  try {
+    const data = typeof email === 'string' ? { email } : ensureJsonFormat(email);
+    console.log('Sending forgot password request with data:', data);
+    const response = await apiClient.post(API_ENDPOINTS.FORGOT_PASSWORD, data);
+    console.log('Forgot password response:', response);
+    
+    if (!response || !response.data) {
+      throw { message: 'Invalid response from server' };
+    }
+    
+    return response.data;
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    if (error.response && error.response.data) {
+      throw error.response.data;
+    }
+    throw { message: 'Failed to send reset code. Please try again.' };
+  }
 };
 
 export const verifyResetCode = async ({ email, code }) => {
-  const data = { email, code };
-  return makeRequest(() => apiClient.post(API_ENDPOINTS.VERIFY_RESET_CODE, data));
+  try {
+    const data = { email, code };
+    console.log('Verifying reset code with data:', data);
+    const response = await apiClient.post(API_ENDPOINTS.VERIFY_RESET_CODE, data);
+    console.log('Verify reset code response:', response);
+    
+    if (!response || !response.data) {
+      throw { message: 'Invalid response from server' };
+    }
+    
+    return response.data;
+  } catch (error) {
+    console.error('Verify reset code error:', error);
+    if (error.response && error.response.data) {
+      throw error.response.data;
+    }
+    throw { message: 'Failed to verify code. Please try again.' };
+  }
 };
 
 export const setNewPassword = async ({ email, code, newPassword }) => {
-  const data = { email, code, newPassword };
-  return makeRequest(() => apiClient.post(API_ENDPOINTS.RESET_PASSWORD, data));
+  try {
+    const data = { email, code, newPassword };
+    console.log('Setting new password with data:', { email, code, newPassword: '***' });
+    const response = await apiClient.post(API_ENDPOINTS.SET_NEW_PASSWORD, data);
+    console.log('Set new password response:', response);
+    
+    if (!response || !response.data) {
+      throw { message: 'Invalid response from server' };
+    }
+    
+    return response.data;
+  } catch (error) {
+    console.error('Set new password error:', error);
+    if (error.response && error.response.data) {
+      throw error.response.data;
+    }
+    throw { message: 'Failed to reset password. Please try again.' };
+  }
 };
 
 export const addUser = async (userData) => {

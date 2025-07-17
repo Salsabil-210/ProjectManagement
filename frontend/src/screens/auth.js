@@ -19,7 +19,6 @@ const Auth = ({ onLoginSuccess }) => {
       });
       
       if (response && response.success) {
-        // استدعاء callback لإعلام App.js بنجاح تسجيل الدخول
         if (onLoginSuccess) {
           onLoginSuccess();
         }

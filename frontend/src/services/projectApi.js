@@ -2,9 +2,9 @@ import axios from 'axios';
 import { API_URL, API_ENDPOINTS, API_KEY } from './apiConfig';
 
 const getAuthHeaders = () => {
-  const accessToken = localStorage.getItem('accessToken');
+  const token = localStorage.getItem('token');
   return {
-    Authorization: `Bearer ${accessToken}`,
+    Authorization: `Bearer ${token}`,
     'X-API-Key': API_KEY,
   };
 };

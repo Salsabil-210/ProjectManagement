@@ -467,7 +467,6 @@ exports.forgotPassword = async (req, res) => {
     try {
         const { email } = req.body;
 
-        // Validate email format
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!email || !emailRegex.test(email)) {
             return res.status(400).json({ 
@@ -476,13 +475,13 @@ exports.forgotPassword = async (req, res) => {
             });
         }
 
-        // Check if user exists
+
         const userResult = await db.query(
             'SELECT id, name, email FROM users WHERE email = $1',
             [email]
         );
         
-        // Always return success to prevent email enumeration attacks
+    
         if (userResult.rows.length === 0) {
             return res.status(200).json({ 
                 success: true,
@@ -491,12 +490,11 @@ exports.forgotPassword = async (req, res) => {
         }
 
         const user = userResult.rows[0];
-        
-        // Generate 6-digit reset code
+ 
         const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
         const resetCodeExpires = new Date(Date.now() + 3 * 60 * 1000); // 3 minutes
 
-        // Update user with reset code
+       
         await db.query(
             'UPDATE users SET reset_password_code = $1, reset_password_code_expires = $2 WHERE id = $3',
             [resetCode, resetCodeExpires, user.id]
@@ -511,7 +509,6 @@ exports.forgotPassword = async (req, res) => {
             },
         });
 
-        // Send email with reset code
         const mailOptions = {
             from: process.env.FROM_EMAIL,
             to: email,
@@ -537,7 +534,7 @@ exports.forgotPassword = async (req, res) => {
 
         await transporter.sendMail(mailOptions);
 
-        // Log the reset attempt for security
+       
         logger.info(`Password reset code sent to email: ${email}`);
 
         res.status(200).json({ 
@@ -547,7 +544,6 @@ exports.forgotPassword = async (req, res) => {
     } catch (error) {
         console.error("Forgot Password Error:", error);
         
-        // Log error for debugging
         logger.error(`Password reset error for email ${req.body.email}:`, error);
         
         res.status(500).json({ 
@@ -561,7 +557,6 @@ exports.verifyResetCode = async (req, res) => {
     try {
         const { email, code } = req.body;
 
-        // Validate email format
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!email || !emailRegex.test(email)) {
             return res.status(400).json({ 
@@ -570,7 +565,6 @@ exports.verifyResetCode = async (req, res) => {
             });
         }
 
-        // Validate code format (6 digits)
         if (!code || !/^\d{6}$/.test(code)) {
             return res.status(400).json({ 
                 success: false,
@@ -578,7 +572,6 @@ exports.verifyResetCode = async (req, res) => {
             });
         }
 
-        // Check if user exists and has reset code
         const userResult = await db.query(
             'SELECT id, email, reset_password_code, reset_password_code_expires FROM users WHERE email = $1',
             [email]
@@ -593,7 +586,6 @@ exports.verifyResetCode = async (req, res) => {
 
         const user = userResult.rows[0];
 
-        // Check if reset code exists
         if (!user.reset_password_code || !user.reset_password_code_expires) {
             return res.status(400).json({ 
                 success: false,
@@ -601,9 +593,7 @@ exports.verifyResetCode = async (req, res) => {
             });
         }
 
-        // Check if code has expired
         if (new Date() > new Date(user.reset_password_code_expires)) {
-            // Clear expired code
             await db.query(
                 'UPDATE users SET reset_password_code = NULL, reset_password_code_expires = NULL WHERE id = $1',
                 [user.id]
@@ -615,7 +605,6 @@ exports.verifyResetCode = async (req, res) => {
             });
         }
 
-        // Verify the code
         if (user.reset_password_code !== code) {
             return res.status(400).json({ 
                 success: false,
@@ -623,7 +612,6 @@ exports.verifyResetCode = async (req, res) => {
             });
         }
 
-        // Log successful verification
         logger.info(`Reset code verified successfully for email: ${email}`);
 
         res.status(200).json({ 
@@ -645,7 +633,7 @@ exports.setNewPassword = async (req, res) => {
     try {
         const { email, code, newPassword } = req.body;
 
-        // Validate email format
+
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!email || !emailRegex.test(email)) {
             return res.status(400).json({ 
@@ -654,7 +642,6 @@ exports.setNewPassword = async (req, res) => {
             });
         }
 
-        // Validate code format (6 digits)
         if (!code || !/^\d{6}$/.test(code)) {
             return res.status(400).json({ 
                 success: false,
@@ -662,7 +649,6 @@ exports.setNewPassword = async (req, res) => {
             });
         }
 
-        // Validate new password
         if (!newPassword || !strictPasswordRegex.test(newPassword)) {
             return res.status(400).json({
                 success: false,
@@ -670,7 +656,6 @@ exports.setNewPassword = async (req, res) => {
             });
         }
 
-        // Check if user exists and has reset code
         const userResult = await db.query(
             'SELECT id, email, reset_password_code, reset_password_code_expires FROM users WHERE email = $1',
             [email]
@@ -685,7 +670,6 @@ exports.setNewPassword = async (req, res) => {
 
         const user = userResult.rows[0];
 
-        // Check if reset code exists
         if (!user.reset_password_code || !user.reset_password_code_expires) {
             return res.status(400).json({ 
                 success: false,
@@ -693,9 +677,7 @@ exports.setNewPassword = async (req, res) => {
             });
         }
 
-        // Check if code has expired
         if (new Date() > new Date(user.reset_password_code_expires)) {
-            // Clear expired code
             await db.query(
                 'UPDATE users SET reset_password_code = NULL, reset_password_code_expires = NULL WHERE id = $1',
                 [user.id]
@@ -707,7 +689,6 @@ exports.setNewPassword = async (req, res) => {
             });
         }
 
-        // Verify the code
         if (user.reset_password_code !== code) {
             return res.status(400).json({ 
                 success: false,
@@ -715,16 +696,14 @@ exports.setNewPassword = async (req, res) => {
             });
         }
 
-        // Hash the new password
         const hashedPassword = await bcrypt.hash(newPassword, 12);
         
-        // Update password and clear reset code
         await db.query(
             'UPDATE users SET password = $1, reset_password_code = NULL, reset_password_code_expires = NULL WHERE id = $2',
             [hashedPassword, user.id]
         );
 
-        // Log successful password reset
+      
         logger.info(`Password reset successfully for email: ${email}`);
 
         res.status(200).json({ 
@@ -895,14 +874,14 @@ exports.refreshToken = async (req, res) => {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'strict',
-            maxAge: 15 * 60 * 1000 // 15 minutes
+            maxAge: 15 * 60 * 1000 
         });
 
         res.cookie('refreshToken', newRefreshToken, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'strict',
-            maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+            maxAge: 7 * 24 * 60 * 60 * 1000 
         });
 
         res.status(200).json({

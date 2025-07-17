@@ -58,19 +58,27 @@ const Home = ({ onLogout }) => {
     }
   }, []);
 
-  const fetchProjects = useCallback(async () => {
-    try {
-      setLoading(true);
-      const response = await getProjects();
-      if (response.success) {
-        setProjects(response.data);
-      }
-    } catch (error) {
-      console.error('Error fetching projects:', error);
-    } finally {
-      setLoading(false);
+const fetchProjects = useCallback(async () => {
+  try {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      navigate('/login');
+      return;
     }
-  }, []);
+    setLoading(true);
+    const response = await getProjects();
+    if (response.success) {
+      setProjects(response.data);
+    }
+  } catch (error) {
+    console.error('Error fetching projects:', error);
+    if (error.response?.status === 401) {
+      navigate('/login');
+    }
+  } finally {
+    setLoading(false);
+  }
+}, [navigate]);
 
   useEffect(() => {
     fetchUsers();
