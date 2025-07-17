@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { loginUser } from '../services/authApi';
 
-const Auth = () => {
+const Auth = ({ onLoginSuccess }) => {
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [username, setUsername] = useState('');
@@ -19,13 +19,21 @@ const Auth = () => {
       });
       
       if (response && response.success) {
-        navigate('/Home');
+        // استدعاء callback لإعلام App.js بنجاح تسجيل الدخول
+        if (onLoginSuccess) {
+          onLoginSuccess();
+        }
+        navigate('/home');
       } else {
         setError('Login failed! Please check your credentials.');
       }
     } catch (err) {
       setError(err.message || 'Login failed! Please check your credentials.');
     }
+  };
+
+  const handleForgotPassword = () => {
+    navigate('/forgot-password');
   };
 
   return (
@@ -63,6 +71,13 @@ const Auth = () => {
               style={styles.checkbox}
             />
           </label>
+          <button 
+            type="button" 
+            onClick={handleForgotPassword}
+            style={styles.forgotPassword}
+          >
+            Forgot Password?
+          </button>
         </div>
         <button type="submit" style={styles.submit}>SUBMIT</button>
       </form>
@@ -126,7 +141,9 @@ const styles = {
   showPasswordRow: {
     display: 'flex',
     alignItems: 'center',
+    justifyContent: 'space-between',
     margin: '10px 0 20px 0',
+    width: '100%',
   },
   showPasswordLabel: {
     color: '#fff',
@@ -139,6 +156,19 @@ const styles = {
     marginLeft: 8,
     width: 16,
     height: 16,
+  },
+  forgotPassword: {
+    background: 'none',
+    border: 'none',
+    color: '#888',
+    fontSize: 13,
+    cursor: 'pointer',
+    textDecoration: 'underline',
+    padding: 0,
+    marginLeft: 10,
+    '&:hover': {
+      color: '#1de9f6',
+    }
   },
   submit: {
     marginTop: 10,

@@ -1,11 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { logoutUser, addUser, getAllUsers, deleteUser } from '../services/authApi';
 import { getProjects, addProject, updateProject, deleteProject } from '../services/projectApi';
-import AddTaskModal from '../components/AddTaskModal';
-import { getTasks } from '../services/tasksApi';
 
-const Home = () => {
+const Home = ({ onLogout }) => {
   const navigate = useNavigate();
   const [users, setUsers] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -42,40 +40,11 @@ const Home = () => {
   const [editProjectError, setEditProjectError] = useState('');
   const [deleteProjectModal, setDeleteProjectModal] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState(null);
-  const [selectedUserId, setSelectedUserId] = useState('');
-  const [selectedUsers, setSelectedUsers] = useState([]);
-  const [selectedEditUserId, setSelectedEditUserId] = useState('');
-  const [selectedEditUsers, setSelectedEditUsers] = useState([]);
-  const [showAddTaskModal, setShowAddTaskModal] = useState(false);
-  const [tasks, setTasks] = useState([]);
-  const [selectedProjectId, setSelectedProjectId] = useState(null);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-  const [showProjectDetails, setShowProjectDetails] = useState(false);
-  const [selectedProject, setSelectedProject] = useState(null);
-  const [isAdmin, setIsAdmin] = useState(false);
   const [deleteUserModal, setDeleteUserModal] = useState(false);
   const [userToDelete, setUserToDelete] = useState(null);
 
-  useEffect(() => {
-    fetchUsers();
-  }, []);
-  
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      navigate('/login');
-    } else {
-      fetchUsers();
-    }
-  }, [navigate]);
-
-  useEffect(() => {
-    if (activeMenu === 'project') {
-      fetchProjects();
-    }
-  }, [activeMenu]);
-
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
       const response = await getAllUsers();
@@ -87,9 +56,9 @@ const Home = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async () => {
     try {
       setLoading(true);
       const response = await getProjects();
@@ -101,12 +70,25 @@ const Home = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
+
+  useEffect(() => {
+    if (activeMenu === 'project') {
+      fetchProjects();
+    }
+  }, [activeMenu, fetchProjects]);
 
   const handleLogout = async () => {
     try {
       await logoutUser();
-      navigate('/');
+      if (onLogout) {
+        onLogout();
+      }
+      navigate('/login');
     } catch (err) {
       console.error('Logout failed:', err);
     }
@@ -153,7 +135,6 @@ const Home = () => {
   const handleProjectInputChange = (e) => {
     const { name, value, multiple, options } = e.target;
     if (multiple) {
-      // Always store as array of numbers
       const selected = Array.from(options)
         .filter(o => o.selected)
         .map(o => Number(o.value));
@@ -168,7 +149,6 @@ const Home = () => {
     setProjectError('');
     setProjectLoading(true);
     try {
-      // Use projectForm.user_ids directly
       const response = await addProject({
         ...projectForm,
         user_ids: projectForm.user_ids
@@ -196,20 +176,13 @@ const Home = () => {
       end_date: project.end_date ? project.end_date.slice(0, 10) : '',
       user_ids: project.user_ids || (project.users ? project.users.map(u => u.id) : [])
     });
-    setSelectedEditUsers(project.users || []);
-    setSelectedEditUserId('');
     setEditProjectError('');
     setEditProjectModal(true);
   };
 
   const handleEditProjectInputChange = (e) => {
-    const { name, value, multiple, options } = e.target;
-    if (multiple) {
-      const selected = Array.from(options).filter(o => o.selected).map(o => o.value);
-      setEditProjectForm(prev => ({ ...prev, [name]: selected }));
-    } else {
-      setEditProjectForm(prev => ({ ...prev, [name]: value }));
-    }
+    const { name, value } = e.target;
+    setEditProjectForm(prev => ({ ...prev, [name]: value }));
   };
 
   const handleUpdateProject = async (e) => {
@@ -218,14 +191,10 @@ const Home = () => {
     setEditProjectLoading(true);
     try {
       const { id, ...data } = editProjectForm;
-      const response = await updateProject(id, {
-        ...data,
-        user_ids: selectedEditUsers.map(u => u.id)
-      });
+      const response = await updateProject(id, data);
       if (response.success) {
         setEditProjectModal(false);
         setEditProjectForm({ id: '', name: '', description: '', start_date: '', end_date: '', user_ids: [] });
-        setSelectedEditUsers([]);
         fetchProjects();
       } else {
         setEditProjectError(response.message || 'Failed to update project.');
@@ -261,21 +230,6 @@ const Home = () => {
     }
   };
 
-  const fetchTasks = async (projectId) => {
-    try {
-      const response = await getTasks(projectId);
-      if (response.success) {
-        setTasks(response.data);
-      }
-    } catch (error) {
-      console.error('Error fetching tasks:', error);
-    }
-  };
-
-  const handleTaskAdded = (newTask) => {
-    setTasks(prev => [...prev, newTask]);
-  };
-
   const handleLogoutClick = () => {
     setShowLogoutConfirm(true);
   };
@@ -287,11 +241,6 @@ const Home = () => {
 
   const handleLogoutCancel = () => {
     setShowLogoutConfirm(false);
-  };
-
-  const handleDetailsClick = (project) => {
-    setSelectedProject(project);
-    setShowProjectDetails(true);
   };
 
   const handleDeleteUser = async () => {
@@ -351,7 +300,6 @@ const Home = () => {
             &#x21b5;
           </span>
         </div>
-        {/* Logout confirmation modal */}
         {showLogoutConfirm && (
           <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}>
             <div style={{ background: '#fff', padding: 32, borderRadius: 12, minWidth: 340, minHeight: 120, textAlign: 'center', boxShadow: '0 2px 16px rgba(0,0,0,0.15)' }}>
@@ -367,7 +315,6 @@ const Home = () => {
         )}
         <div style={styles.headerRow}>
           <h2 style={styles.pageTitle}>{activeMenu === 'user' ? 'User List Management' : 'Project Management'}</h2>
-          {/* Add User Button (admin only) */}
           {activeMenu === 'user' && (
             <button style={styles.addUserBtn} onClick={openAddModal}>
               Add New User +
@@ -451,7 +398,6 @@ const Home = () => {
             {projects.length === 0 && !loading && (
               <div style={styles.noUsers}>No projects found. Add your first project!</div>
             )}
-            {/* Add Project Modal */}
             {showProjectModal && (
               <div style={styles.modalOverlay}>
                 <div style={styles.modal}>
@@ -518,7 +464,6 @@ const Home = () => {
                 </div>
               </div>
             )}
-            {/* Edit Project Modal */}
             {editProjectModal && (
               <div style={styles.modalOverlay}>
                 <div style={styles.modal}>
@@ -559,60 +504,6 @@ const Home = () => {
                       style={styles.input}
                       required
                     />
-                    <select
-                      value={selectedEditUserId}
-                      onChange={e => setSelectedEditUserId(e.target.value)}
-                      style={styles.input}
-                    >
-                      <option value="">Choose One</option>
-                      {users
-                        .filter(u => !selectedEditUsers.some(su => su.id === u.id))
-                        .map(user => (
-                          <option key={user.id} value={user.id}>
-                            {user.name} {user.surname}
-                          </option>
-                        ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const user = users.find(u => u.id === Number(selectedEditUserId));
-                        if (user && !selectedEditUsers.some(su => su.id === user.id)) {
-                          setSelectedEditUsers([...selectedEditUsers, user]);
-                          setSelectedEditUserId('');
-                        }
-                      }}
-                      disabled={!selectedEditUserId}
-                    >
-                      +
-                    </button>
-                    <table>
-                      <thead>
-                        <tr>
-                          <th>id</th>
-                          <th>Name</th>
-                          <th>Delete</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {selectedEditUsers.map(user => (
-                          <tr key={user.id}>
-                            <td>{user.id}</td>
-                            <td>{user.name}</td>
-                            <td>
-                              <span
-                                style={{ cursor: 'pointer' }}
-                                onClick={() =>
-                                  setSelectedEditUsers(selectedEditUsers.filter(u => u.id !== user.id))
-                                }
-                              >
-                                🗑️
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
                     {editProjectError && <div style={styles.error}>{editProjectError}</div>}
                     <div style={styles.modalButtons}>
                       <button type="submit" style={styles.submitBtn} disabled={editProjectLoading}>
@@ -626,7 +517,6 @@ const Home = () => {
                 </div>
               </div>
             )}
-            {/* Delete Project Confirmation Modal */}
             {deleteProjectModal && (
               <div style={styles.modalOverlay}>
                 <div style={styles.modal}>
@@ -649,7 +539,6 @@ const Home = () => {
         )}
       </main>
 
-      {/* Add User Modal */}
       {showAddModal && (
         <div style={styles.modalOverlay}>
           <div style={styles.modal}>
@@ -878,12 +767,6 @@ const styles = {
     fontSize: 18,
     color: '#fff',
     cursor: 'pointer',
-  },
-  placeholder: {
-    color: '#aaa',
-    fontSize: 18,
-    textAlign: 'center',
-    marginTop: 60,
   },
   noUsers: {
     color: '#aaa',

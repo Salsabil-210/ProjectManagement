@@ -65,11 +65,26 @@ exports.addProject = async (req, res) => {
 
 exports.getprojects = async (req, res) => {
     try {
-        const projects = await db.query(
-            'SELECT * FROM projects'
-        );
-        const projectList = projects.rows;
+        let projectsQuery;
+        if (req.user.is_admin) {
+            // Admin يرى جميع المشاريع
+            projectsQuery = await db.query(
+                'SELECT * FROM projects ORDER BY created_at DESC'
+            );
+        } else {
+            // User يرى فقط المشاريع المخصصة له
+            projectsQuery = await db.query(
+                `SELECT p.* FROM projects p
+                 JOIN project_users pu ON p.id = pu.project_id
+                 WHERE pu.user_id = $1
+                 ORDER BY p.created_at DESC`,
+                [req.user.id]
+            );
+        }
 
+        const projectList = projectsQuery.rows;
+
+        // جلب معلومات المستخدمين لكل مشروع
         for (const project of projectList) {
             const users = await db.query(
                 'SELECT u.id, u.name, u.surname, u.email FROM users u JOIN project_users pu ON u.id = pu.user_id WHERE pu.project_id = $1',
@@ -79,10 +94,17 @@ exports.getprojects = async (req, res) => {
             project.users = users.rows;
         }
 
-        res.status(200).json({ success: true, data: projectList });
+        res.status(200).json({ 
+            success: true, 
+            data: projectList,
+            is_admin: req.user.is_admin // إرسال صلاحية المستخدم للفرونت إند
+        });
     } catch (error) {
         console.error('Error fetching projects:', error);
-        res.status(500).json({ success: false, message: 'Error fetching projects.' });
+        res.status(500).json({ 
+            success: false, 
+            message: 'Error fetching projects.' 
+        });
     }
 };
    

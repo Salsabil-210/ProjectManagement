@@ -35,9 +35,17 @@ const generateAccessToken = (userId) => {
     );
 };
 
-const verifyToken = () => {
-    
-}
+const verifyToken = (token) => {
+    try {
+        if (!token) {
+            return null;
+        }
+        return jwt.verify(token, process.env.JWT_SECRET);
+    } catch (error) {
+        console.error('Token verification error:', error);
+        return null;
+    }
+};
 
 const strictPasswordRegex = /^(?=.*[A-Za-z])[A-Za-z\d\W]{6,20}$/;
 
@@ -153,11 +161,18 @@ exports.loginUser = async (req, res) => {
         const accesstoken = generateAccessToken(user.id);
         const refreshtoken = generateRefreshToken(user.id);
 
-        res.cookie('accesstoken', accesstoken,{
+        res.cookie('accessToken', accesstoken, {
             httpOnly: true,
-            secure:process.env.NODE_ENV === 'production',
+            secure: process.env.NODE_ENV === 'production',
             sameSite: 'strict',
-            maxAge:20*60*60*1000
+            maxAge: 20 * 60 * 60 * 1000
+        });
+        
+        res.cookie('refreshtoken', refreshtoken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'strict',
+            maxAge: 7 * 24 * 60 * 60 * 1000 
         });
 
         const { password: _, ...userWithoutPassword } = user;
@@ -348,33 +363,54 @@ exports.addUser = async (req, res) => {
 };
 
 exports.deleteUser = async (req,res)=>{
-  try{
-    const {userId}=req.params;
-
-    const result = await db.query(
-      `DELETE FROM users WHERE id =$1 RETURNING id`,
-      [userId]
-    );
-
-    if(result.rows.length ===0){
-        return res.status(404).json({
-            sucess:false,
-            message:`User Not found to delete`
+    try{
+      const {userId}=req.params;
+      
+      await db.query('BEGIN');
+      
+      try {
+        await db.query(
+          `DELETE FROM tasks WHERE user_id = $1`,
+          [userId]
+        );
+                await db.query(
+          `DELETE FROM project_users WHERE user_id = $1`,
+          [userId]
+        );
+        
+        const result = await db.query(
+          `DELETE FROM users WHERE id = $1 RETURNING id`,
+          [userId]
+        );
+    
+        if(result.rows.length === 0){
+            await db.query('ROLLBACK');
+            return res.status(404).json({
+                sucess: false,
+                message: `User Not found to delete`
+            });
+        }
+        
+        await db.query('COMMIT');
+        
+        res.status(200).json({
+            sucess: true,
+            message: `User deleted Successfully`
         });
+        
+      } catch (innerError) {
+        await db.query('ROLLBACK');
+        throw innerError;
+      }
+  
+    } catch(error){
+      console.log('Error deleting the user:', error);
+      res.status(500).json({
+          sucess: false,
+          message: `Error deleting the user: ${error.message}`
+      });
     }
-    res.status(200).json({
-        sucess:true,
-        message:`User deleted Successfully`
-    });
-
-  } catch(error){
-    console.log('Error deleteing the user:',error);
-    res.status(500).json({
-        sucess:false,
-        message:`Error deleting the user`
-    });
   }
-}
 
 exports.verifyEmail = async (req, res) => {
     try {
@@ -431,35 +467,42 @@ exports.forgotPassword = async (req, res) => {
     try {
         const { email } = req.body;
 
+        // Validate email format
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(email)) {
+        if (!email || !emailRegex.test(email)) {
             return res.status(400).json({ 
                 success: false,
-                message: "Invalid email format" 
+                message: "Please provide a valid email address" 
             });
         }
 
+        // Check if user exists
         const userResult = await db.query(
-            'SELECT * FROM users WHERE email = $1',
+            'SELECT id, name, email FROM users WHERE email = $1',
             [email]
         );
         
+        // Always return success to prevent email enumeration attacks
         if (userResult.rows.length === 0) {
             return res.status(200).json({ 
                 success: true,
-                message: "If this email exists, a reset code was sent." 
+                message: "If this email exists, a reset code was sent to your email." 
             });
         }
 
         const user = userResult.rows[0];
+        
+        // Generate 6-digit reset code
         const resetCode = Math.floor(100000 + Math.random() * 900000).toString();
-        const resetCodeExpires = new Date(Date.now() + 5 * 60 * 1000); 
+        const resetCodeExpires = new Date(Date.now() + 3 * 60 * 1000); // 3 minutes
 
+        // Update user with reset code
         await db.query(
             'UPDATE users SET reset_password_code = $1, reset_password_code_expires = $2 WHERE id = $3',
             [resetCode, resetCodeExpires, user.id]
         );
 
+        // Configure email transporter
         const transporter = nodemailer.createTransport({
             service: "gmail",
             auth: {
@@ -468,22 +511,48 @@ exports.forgotPassword = async (req, res) => {
             },
         });
 
-        await transporter.sendMail({
+        // Send email with reset code
+        const mailOptions = {
             from: process.env.FROM_EMAIL,
             to: email,
-            subject: "Your Password Reset Code",
-            html: `<p>Your reset code is:</p><h2>${resetCode}</h2><p>Please don't share it with anyone! This code will expire in 5 minutes.</p>`
-        });
+            subject: "Password Reset Code - Task Management System",
+            html: `
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                    <h2 style="color: #333;">Password Reset Request</h2>
+                    <p>Hello ${user.name},</p>
+                    <p>You requested a password reset for your account. Here is your reset code:</p>
+                    <div style="background-color: #f4f4f4; padding: 20px; text-align: center; margin: 20px 0;">
+                        <h1 style="color: #007bff; font-size: 32px; margin: 0; letter-spacing: 5px;">${resetCode}</h1>
+                    </div>
+                    <p><strong>Important:</strong></p>
+                    <ul>
+                        <li>This code will expire in 3 minutes</li>
+                        <li>Do not share this code with anyone</li>
+                        <li>If you didn't request this, please ignore this email</li>
+                    </ul>
+                    <p>Best regards,<br>Task Management Team</p>
+                </div>
+            `
+        };
+
+        await transporter.sendMail(mailOptions);
+
+        // Log the reset attempt for security
+        logger.info(`Password reset code sent to email: ${email}`);
 
         res.status(200).json({ 
             success: true,
-            message: "Reset code sent to your email." 
+            message: "Reset code sent to your email. Please check your inbox." 
         });
     } catch (error) {
         console.error("Forgot Password Error:", error);
+        
+        // Log error for debugging
+        logger.error(`Password reset error for email ${req.body.email}:`, error);
+        
         res.status(500).json({ 
             success: false,
-            message: "Server error" 
+            message: "Unable to send reset code. Please try again later." 
         });
     }
 };
@@ -492,60 +561,82 @@ exports.verifyResetCode = async (req, res) => {
     try {
         const { email, code } = req.body;
 
+        // Validate email format
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(email)) {
+        if (!email || !emailRegex.test(email)) {
             return res.status(400).json({ 
                 success: false,
-                message: "Invalid email format" 
+                message: "Please provide a valid email address" 
             });
         }
 
+        // Validate code format (6 digits)
         if (!code || !/^\d{6}$/.test(code)) {
             return res.status(400).json({ 
                 success: false,
-                message: "Invalid reset code" 
+                message: "Please provide a valid 6-digit reset code" 
             });
         }
 
+        // Check if user exists and has reset code
         const userResult = await db.query(
-            'SELECT * FROM users WHERE email = $1',
+            'SELECT id, email, reset_password_code, reset_password_code_expires FROM users WHERE email = $1',
             [email]
         );
 
-        if (userResult.rows.length === 0 || 
-            !userResult.rows[0].reset_password_code || 
-            !userResult.rows[0].reset_password_code_expires) {
+        if (userResult.rows.length === 0) {
             return res.status(400).json({ 
                 success: false,
-                message: "Invalid or expired code" 
+                message: "No reset request found for this email" 
             });
         }
 
         const user = userResult.rows[0];
 
-        if (new Date() > new Date(user.reset_password_code_expires)) {
+        // Check if reset code exists
+        if (!user.reset_password_code || !user.reset_password_code_expires) {
             return res.status(400).json({ 
                 success: false,
-                message: "Code has expired" 
+                message: "No reset code found. Please request a new one." 
             });
         }
 
+        // Check if code has expired
+        if (new Date() > new Date(user.reset_password_code_expires)) {
+            // Clear expired code
+            await db.query(
+                'UPDATE users SET reset_password_code = NULL, reset_password_code_expires = NULL WHERE id = $1',
+                [user.id]
+            );
+            
+            return res.status(400).json({ 
+                success: false,
+                message: "Reset code has expired. Please request a new one." 
+            });
+        }
+
+        // Verify the code
         if (user.reset_password_code !== code) {
             return res.status(400).json({ 
                 success: false,
-                message: "Invalid code" 
+                message: "Invalid reset code. Please check and try again." 
             });
         }
 
+        // Log successful verification
+        logger.info(`Reset code verified successfully for email: ${email}`);
+
         res.status(200).json({ 
             success: true,
-            message: "Code verified successfully." 
+            message: "Reset code verified successfully. You can now set your new password." 
         });
     } catch (error) {
         console.error("Verify Code Error:", error);
+        logger.error(`Reset code verification error for email ${req.body.email}:`, error);
+        
         res.status(500).json({ 
             success: false,
-            message: "Server error" 
+            message: "Unable to verify code. Please try again later." 
         });
     }
 };
@@ -554,74 +645,99 @@ exports.setNewPassword = async (req, res) => {
     try {
         const { email, code, newPassword } = req.body;
 
+        // Validate email format
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(email)) {
+        if (!email || !emailRegex.test(email)) {
             return res.status(400).json({ 
                 success: false,
-                message: "Invalid email format" 
+                message: "Please provide a valid email address" 
             });
         }
 
+        // Validate code format (6 digits)
         if (!code || !/^\d{6}$/.test(code)) {
             return res.status(400).json({ 
                 success: false,
-                message: "Invalid reset code format" 
+                message: "Please provide a valid 6-digit reset code" 
             });
         }
 
-        if (!strictPasswordRegex.test(newPassword)) {
+        // Validate new password
+        if (!newPassword || !strictPasswordRegex.test(newPassword)) {
             return res.status(400).json({
                 success: false,
                 message: "Password must be 6-20 characters, contain at least one letter, and not be only digits or symbols."
             });
         }
 
+        // Check if user exists and has reset code
         const userResult = await db.query(
-            'SELECT * FROM users WHERE email = $1',
+            'SELECT id, email, reset_password_code, reset_password_code_expires FROM users WHERE email = $1',
             [email]
         );
 
-        if (userResult.rows.length === 0 || 
-            !userResult.rows[0].reset_password_code || 
-            !userResult.rows[0].reset_password_code_expires) {
+        if (userResult.rows.length === 0) {
             return res.status(400).json({ 
                 success: false,
-                message: "Invalid or expired code" 
+                message: "No reset request found for this email" 
             });
         }
 
         const user = userResult.rows[0];
 
-        if (new Date() > new Date(user.reset_password_code_expires)) {
+        // Check if reset code exists
+        if (!user.reset_password_code || !user.reset_password_code_expires) {
             return res.status(400).json({ 
                 success: false,
-                message: "Code has expired" 
+                message: "No reset code found. Please request a new one." 
             });
         }
 
+        // Check if code has expired
+        if (new Date() > new Date(user.reset_password_code_expires)) {
+            // Clear expired code
+            await db.query(
+                'UPDATE users SET reset_password_code = NULL, reset_password_code_expires = NULL WHERE id = $1',
+                [user.id]
+            );
+            
+            return res.status(400).json({ 
+                success: false,
+                message: "Reset code has expired. Please request a new one." 
+            });
+        }
+
+        // Verify the code
         if (user.reset_password_code !== code) {
             return res.status(400).json({ 
                 success: false,
-                message: "Invalid code" 
+                message: "Invalid reset code. Please check and try again." 
             });
         }
 
+        // Hash the new password
         const hashedPassword = await bcrypt.hash(newPassword, 12);
         
+        // Update password and clear reset code
         await db.query(
             'UPDATE users SET password = $1, reset_password_code = NULL, reset_password_code_expires = NULL WHERE id = $2',
             [hashedPassword, user.id]
         );
 
+        // Log successful password reset
+        logger.info(`Password reset successfully for email: ${email}`);
+
         res.status(200).json({ 
             success: true,
-            message: "Password reset successfully." 
+            message: "Password reset successfully. You can now login with your new password." 
         });
     } catch (error) {
         console.error("Set Password Error:", error);
+        logger.error(`Password reset error for email ${req.body.email}:`, error);
+        
         res.status(500).json({ 
             success: false,
-            message: "Server error" 
+            message: "Unable to reset password. Please try again later." 
         });
     }
 };
@@ -744,13 +860,15 @@ exports.getAllUsers = async (req, res) => {
 
 exports.refreshToken = async (req, res) => {
     try {
-        const { refreshtoken } = req.cookies;
+        const { refreshtoken } = req.body;
+        
         if (!refreshtoken) {
             return res.status(401).json({
                 success: false,
                 message: 'No refresh token provided'
             });
         }
+
         let payload;
         try {
             payload = jwt.verify(refreshtoken, process.env.REFRESH_TOKEN_SECRET);
@@ -760,16 +878,37 @@ exports.refreshToken = async (req, res) => {
                 message: 'Invalid or expired refresh token'
             });
         }
+
+        // Verify user still exists
+        const user = await db.query('SELECT id FROM users WHERE id = $1', [payload.user]);
+        if (user.rows.length === 0) {
+            return res.status(401).json({
+                success: false,
+                message: 'User no longer exists'
+            });
+        }
+
         const newAccessToken = generateAccessToken(payload.user);
-        res.cookie('accesstoken', newAccessToken, {
+        const newRefreshToken = generateRefreshToken(payload.user);
+
+        res.cookie('accessToken', newAccessToken, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'strict',
-            maxAge: 20 * 60 * 60 * 1000
+            maxAge: 15 * 60 * 1000 // 15 minutes
         });
+
+        res.cookie('refreshToken', newRefreshToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'strict',
+            maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+        });
+
         res.status(200).json({
             success: true,
-            accesstoken: newAccessToken
+            accesstoken: newAccessToken,
+            refreshtoken: newRefreshToken
         });
     } catch (error) {
         console.error('Refresh token error:', error);

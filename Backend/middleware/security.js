@@ -1,7 +1,6 @@
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
 
-// API Key validation middleware
 const validateApiKey = (req, res, next) => {
     const apiKey = req.header('X-API-Key') || req.header('x-api-key');
     
@@ -12,7 +11,6 @@ const validateApiKey = (req, res, next) => {
         });
     }
     
-    // Check if API key matches the expected value
     if (apiKey !== process.env.API_KEY) {
         return res.status(401).json({
             success: false,
