@@ -50,6 +50,7 @@ cd Backend
 npm install
 ```
 
+<<<<<<< HEAD
 #### Environment Variables
 Create a `.env` file in the Backend directory:
 ```env
@@ -92,6 +93,9 @@ npm run generate-api-key
 ```bash
 npm run dev
 ```
+=======
+The backend server will run on [http://localhost:3000](http://localhost:3000)
+>>>>>>> a027eb68dfc6a36e6cbea34e11023e1dc7a41916
 
 ### 3. Frontend Setup
 
@@ -129,6 +133,7 @@ npm start
 - `PUT /api/auth/updateUser/:id` - Update user
 - `DELETE /api/auth/deleteUser/:userId` - Delete user
 
+<<<<<<< HEAD
 ### Projects
 - `GET /api/projects/getprojects` - Get all projects
 - `POST /api/projects/addprojects` - Add new project
@@ -171,6 +176,10 @@ To use Gmail for sending emails:
    - Security → 2-Step Verification → App passwords
    - Generate a new app password
 3. Use the app password in your `.env` file
+=======
+<img width="908" height="744" alt="image" src="https://github.com/user-attachments/assets/86d7c4c7-e73e-4a47-ab78-c3241180798c" />
+
+>>>>>>> a027eb68dfc6a36e6cbea34e11023e1dc7a41916
 
 ## Troubleshooting
 
