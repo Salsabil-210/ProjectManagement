@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { addTask } from '../services/tasksApi';
+import { FaTasks } from 'react-icons/fa';
 
 const AddTaskModal = ({ show, onClose, onTaskAdded, projectId, users }) => {
   const [form, setForm] = useState({
@@ -41,11 +42,11 @@ const AddTaskModal = ({ show, onClose, onTaskAdded, projectId, users }) => {
   return (
     <div style={styles.modalOverlay}>
       <div style={styles.modalContent}>
-        <h2 style={styles.modalTitle}>EDIT SUMMARY</h2>
+        <h2 style={styles.modalTitle}> Add Tasks </h2>
         
         <form onSubmit={handleSubmit} style={styles.form}>
           <div style={styles.formGroup}>
-            <label style={styles.label}>Summary</label>
+            <label style={styles.label}>Task</label>
             <input
               name="name"
               value={form.name}

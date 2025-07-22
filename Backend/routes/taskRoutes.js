@@ -8,7 +8,7 @@ router.post("/addtask", authenticateToken, isAdmin, taskcontroller.addTask);
 router.get("/gettask/:id",authenticateToken,taskcontroller.getTask);
 router.put("/updatetask/:id", authenticateToken, isAdmin, taskcontroller.updateTask);
 router.delete("/deletetask/:id",authenticateToken,isAdmin,taskcontroller.deleteTask);
-router.post("/userstatus",authenticateToken,taskcontroller.userStatustask);
+router.post("/userstatus/:id",authenticateToken,taskcontroller.userStatustask);
 router.put("/updatestatus/:id",authenticateToken,taskcontroller.updatesUsertatus);
 router.get("/gettasks", authenticateToken, taskcontroller.getTasks); 
 router.get("/gettasks/:projectId", authenticateToken, taskcontroller.getTasksByProject);

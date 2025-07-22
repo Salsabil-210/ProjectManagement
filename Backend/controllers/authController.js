@@ -21,13 +21,13 @@ const logger = winston.createLogger({
 
 const generateAccessToken = (userId) => {
     return jwt.sign(
-      { user: userId },                     
-      process.env.JWT_SECRET,              
-      { expiresIn: '15m' }                
+        { user: userId },
+        process.env.JWT_SECRET,
+        { expiresIn: '24h'}
     );
-  };
+};
   
-  const generateRefreshToken = (userId) => {
+const generateRefreshToken = (userId) => {
     return jwt.sign(
         { user: userId },
         process.env.REFRESH_TOKEN_SECRET,
@@ -235,85 +235,34 @@ exports.logout = async (req, res) => {
 };
 
 exports.updateUsers = async (req, res) => {
-    try {
-        console.log('Request body:', req.body); 
-        const { name, surname, email, password, is_admin } = req.body;
-        const userId = req.user.id;
-        console.log('User ID to update:', userId); 
+   try{
+  const {userId} = req.params;
+  const{name,surname,email,password,is_admin} = req.body;
+  if(!name || !surname || !email || !password || ! typeof is_admin !== 'boolean'){
+    return res.status(400).json({
+        sucess:false,
+        message:"at least one input is required to being update"
+    });
 
-        if (email) {
-            console.log('Checking email availability...'); 
-            const existingUser = await db.query(
-                'SELECT id FROM users WHERE email = $1 AND id != $2',
-                [email, userId]
-            );
-            
-            if (existingUser.rows.length > 0) {
-                return res.status(400).json({
-                    success: false,
-                    message: 'Email already in use'
-                });
-            }
-        }
+    const existinguser = await db.query(
+    `SELECT FROM users WHERE id id = $1`,
+     [userId]
+    );
 
-        console.log('Fetching current user data...'); 
-        const currentUser = await db.query(
-            'SELECT * FROM users WHERE id = $1',
-            [userId]
-        );
-        
-        if (currentUser.rows.length === 0) {
-            return res.status(404).json({
-                success: false,
-                message: 'User not found'
-            });
-        }
-
-        const updatedName = name || currentUser.rows[0].name;
-        const updatedSurname = surname || currentUser.rows[0].surname;
-        const updatedEmail = email || currentUser.rows[0].email;
-        const updatedIsAdmin = is_admin !== undefined ? is_admin : currentUser.rows[0].is_admin;
-        console.log('Password update:', password ? 'Yes' : 'No'); 
-        const updatedPassword = password ? await bcrypt.hash(password, 10) : currentUser.rows[0].password;
-
-        console.log('Executing update query...'); 
-        const updateResult = await db.query(
-            `UPDATE users 
-             SET name = $1, surname = $2, email = $3, 
-                 is_admin = $4, password = $5 
-             WHERE id = $6`,
-            [updatedName, updatedSurname, updatedEmail, 
-             updatedIsAdmin, updatedPassword, userId]
-        );
-
-        console.log('Update result:', updateResult.rowCount); 
-        
-        if (updateResult.rowCount === 0) {
-            return res.status(400).json({
-                success: false,
-                message: 'No changes made or user not found'
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'User updated successfully',
-            data: {
-                id: userId,
-                name: updatedName,
-                surname: updatedSurname,
-                email: updatedEmail,
-                is_admin: updatedIsAdmin
-            }
-        });
-
-    } catch (error) {
-        console.error('Error updating user:', error);
-        res.status(500).json({
-            success: false,
-            message: 'Internal server error'
-        });
+    if(!existinguser){
+   return res.status(404).json({
+    sucess:false,
+    message:"user don't exist"
+   });
+   
     }
+  }
+   }catch(error){
+    return res.status(500).json({
+        sucess:false,
+        message:"server Error during updating user"
+    })
+   }
 };
 
 exports.addUser = async (req, res) => {

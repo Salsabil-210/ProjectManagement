@@ -8,6 +8,8 @@ const {validate} = require('../middleware/validation');
 
 router.post('/addprojects', authenticateToken, isAdmin, validate(projectSchema), projectController.addProject);
 router.get('/getprojects', authenticateToken, isAdmin, projectController.getprojects);
+router.get('/adduserproject/:id',authenticateToken,isAdmin, validate(projectSchema),projectController.adduserproject);
+router.get('/getProjectDetails/:id', authenticateToken,isAdmin, validate(projectSchema),projectController.getProjectDetails);
 router.put('/updateprojects/:id', authenticateToken, isAdmin, validate(projectSchema), projectController.updateProject);
 router.delete('/deleteprojects/:id', authenticateToken, isAdmin, projectController.deleteProject);
 router.get('/getprojectUsers/:id', authenticateToken, projectController.getprojectUsers);

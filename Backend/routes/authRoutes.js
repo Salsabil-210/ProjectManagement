@@ -14,7 +14,6 @@ const { authenticateToken, isAdmin } = require('../middleware/authmiddleware');
 const userController = require('../controllers/authController');
 
 router.post('/register', validateRegistration, userController.register);
-
 router.post('/login', validateLogin ,userController.loginUser);
 router.post('/logout', authenticateToken ,userController.logout);
 router.post('/forgot-password', userController.forgotPassword);

@@ -107,6 +107,45 @@ exports.getprojects = async (req, res) => {
         });
     }
 };
+
+exports.getProjectDetails = async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const project = await db.query(
+        `SELECT p.*, 
+         json_agg(json_build_object(
+           'id', u.id,
+           'name', u.name,
+           'email', u.email
+         )) as users
+         FROM projects p
+         LEFT JOIN project_users pu ON p.id = pu.project_id
+         LEFT JOIN users u ON pu.user_id = u.id
+         WHERE p.id = $1
+         GROUP BY p.id`,
+        [id]
+      );
+  
+      if (project.rows.length === 0) {
+        return res.status(404).json({ 
+          success: false, 
+          message: 'Project not found' 
+        });
+      }
+  
+      res.json({
+        success: true,
+        data: project.rows[0]
+      });
+    } catch (error) {
+      console.error('Error fetching project details:', error);
+      res.status(500).json({ 
+        success: false, 
+        message: 'Error fetching project details' 
+      });
+    }
+  };
    
 exports.updateProject = async (req, res) => {
     try {

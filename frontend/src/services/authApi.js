@@ -61,7 +61,6 @@ apiClient.interceptors.response.use(
         }
       }
       
-      // Return the error data if available
       return Promise.reject(data || { message: `Server error: ${status}` });
     } else if (error.request) {
       console.error('Network error - no response received');

@@ -219,22 +219,40 @@ const fetchProjects = useCallback(async () => {
     setDeleteProjectModal(true);
   };
 
+  const handleDeleteProjectClick = (projectId) => {
+    const confirmDelete = window.confirm(
+      'Warning: Deleting this project will also delete all associated tasks. Are you sure you want to continue?'
+    );
+    
+    if (confirmDelete) {
+      handleDeleteProject();
+    }
+  };
+
   const handleDeleteProject = async () => {
     if (!projectToDelete) return;
+    
     try {
       setLoading(true);
+      console.log('Deleting project:', projectToDelete); // Debug log
+    
       const response = await deleteProject(projectToDelete);
+    
       if (response.success) {
-        fetchProjects();
+        // Close modal first
+        setDeleteProjectModal(false);
+        setProjectToDelete(null);
+        // Then refresh the projects list
+        await fetchProjects();
       } else {
+        // Show error message
         alert(response.message || 'Failed to delete project.');
       }
     } catch (error) {
-      alert('Error deleting project.');
+      console.error('Delete project error:', error);
+      alert('Error deleting project. Please try again.');
     } finally {
       setLoading(false);
-      setDeleteProjectModal(false);
-      setProjectToDelete(null);
     }
   };
 
