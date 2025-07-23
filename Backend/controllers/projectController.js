@@ -341,4 +341,63 @@ exports.getprojectUsers = async (req,res) => {
     }
 }
 
+exports.getprojectTasks = async(req,res) => {
+    try {
+        const { id } = req.params;
+       
+        if (!(await isProjectExisting(id))) {
+            return res.status(404).json({
+                success: false,
+                message: "The project doesn't exist!"
+            });
+        }
+
+        const result = await db.query(
+            `SELECT 
+                p.id as project_id, 
+                p.name as project_name,
+                p.description as project_description,
+                p.user_id as user_id,
+                COALESCE(json_agg(
+                    CASE WHEN t.id IS NOT NULL THEN
+                        json_build_object(
+                            'id', t.id,
+                            'name', t.name,
+                            'status', t.status,
+                            'start_date', t.start_date,
+                            'end_date', t.end_date,
+                            'user_id',t.user_id,
+                            'created_at', t.created_at
+                        )
+                    END
+                ) FILTER (WHERE t.id IS NOT NULL), '[]') as tasks
+            FROM projects p
+            LEFT JOIN tasks t ON p.id = t.project_id
+            WHERE p.id = $1
+            GROUP BY p.id, p.name, p.description`,
+            [id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Project not found"
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            data: result.rows[0]
+        });
+
+    } catch (error) {
+        console.error('Error fetching project tasks:', error);
+        return res.status(500).json({
+            success: false,
+            message: "Server Error"
+        });
+    }
+}
+
+
 exports.isProjectExisting = isProjectExisting;

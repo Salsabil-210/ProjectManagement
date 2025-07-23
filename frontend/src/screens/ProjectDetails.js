@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import AddTaskModal from '../components/AddTaskModal';
 import { getTasks } from '../services/tasksApi';
-import { getProjects } from '../services/projectApi';
+import { getProjects ,getprojectTasks} from '../services/projectApi';
 
 const ProjectDetails = ({ user }) => {
   const { projectId } = useParams();

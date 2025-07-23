@@ -86,6 +86,7 @@ apiClient.interceptors.response.use(
     }
   }
 );
+
 const makeRequest = async (requestFn, maxRetries = 3) => {
   for (let i = 0; i < maxRetries; i++) {
     try {
@@ -121,6 +122,11 @@ export const getProjects = async () => {
   const response = await apiClient.get(API_ENDPOINTS.GET_PROJECTS);
   return response.data;
 };
+
+export const getprojectTasks = async ()=>{
+  const response =await apiClient.get(API_ENDPOINTS.GET_PROJECT_TASKS);
+  return response.data;
+}
 
 export const getProjectDetails = async (projectId) => {
   try {
