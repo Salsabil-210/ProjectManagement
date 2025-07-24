@@ -17,6 +17,7 @@ const Home = ({ onLogout }) => {
     password: '',
     is_admin: false
   });
+
   const [showProjectModal, setShowProjectModal] = useState(false);
   const [projectForm, setProjectForm] = useState({
     name: '',
@@ -411,7 +412,13 @@ const fetchProjects = useCallback(async () => {
                     <td style={styles.td}>{project.id}</td>
                     <td style={styles.td}>{project.name}</td>
                     <td style={styles.td}>
-                      <span style={styles.detailsIcon} title="Details" onClick={() => navigate(`/project/${project.id}`)}>&#128193;</span>
+                      <span 
+                        style={styles.detailsIcon} 
+                        title="Details" 
+                        onClick={() => navigate(`/projects/getprojectTasks/${project.id}`)} // Updated path
+                      >
+                        &#128193;
+                      </span>
                     </td>
                     <td style={styles.td}>
                       <span style={styles.editIcon} title="Edit" onClick={() => openEditProjectModal(project)}>&#9998;</span>

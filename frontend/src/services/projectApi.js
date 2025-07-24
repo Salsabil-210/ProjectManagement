@@ -123,10 +123,56 @@ export const getProjects = async () => {
   return response.data;
 };
 
-export const getprojectTasks = async ()=>{
-  const response =await apiClient.get(API_ENDPOINTS.GET_PROJECT_TASKS);
-  return response.data;
-}
+export const getprojectTasks = async (projectId) => {
+  try {
+    if (!projectId) {
+      throw new Error('Project ID is required');
+    }
+
+    const token = localStorage.getItem('token');
+    if (!token) {
+      throw new Error('Authentication required');
+    }
+
+    const response = await apiClient.get(`${API_ENDPOINTS.GET_PROJECT_TASKS}/${projectId}`, {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      }
+    });
+
+    if (!response.data) {
+      throw new Error('No data received from server');
+    }
+
+    console.log('Project tasks response:', response.data);
+
+    return {
+      success: true,
+      data: response.data
+    };
+  } catch (error) {
+    console.error('Error fetching project tasks:', error);
+    if (error.response?.status === 500) {
+      return {
+        success: false,
+        message: 'Server error - please try again later'
+      };
+    }
+    if (error.response?.status === 401) {
+      localStorage.removeItem('token');
+      window.location.href = '/login';
+      return {
+        success: false,
+        message: 'Please login again'
+      };
+    }
+    return {
+      success: false,
+      message: error.message || 'Failed to fetch project tasks'
+    };
+  }
+};
 
 export const getProjectDetails = async (projectId) => {
   try {

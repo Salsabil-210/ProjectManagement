@@ -19,7 +19,7 @@ export const API_ENDPOINTS = {
   ADD_PROJECT: "/projects/addprojects",
   UPDATE_PROJECT: "/projects/updateprojects",
   DELETE_PROJECT: "/projects/deleteprojects",
-  GET_PROJECT_TASKS: "/projects/getprojectTasks",
+  GET_PROJECT_TASKS: '/projects/getprojectTasks',
 
   ADD_TASK: "/tasks/addtask",
   GET_TASKS: "/tasks/gettasks",
@@ -27,4 +27,4 @@ export const API_ENDPOINTS = {
   UPDATE_TASK: "/tasks/updatetasks",
   DELETE_TASK: "/tasks/deletetasks",
 
-}; 
+};

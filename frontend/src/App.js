@@ -11,7 +11,6 @@ function App() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // التحقق من وجود توكن صالح عند بدء التطبيق
     const token = localStorage.getItem('token');
     if (token) {
       setIsAuthenticated(true);
@@ -19,7 +18,6 @@ function App() {
     setIsLoading(false);
   }, []);
 
-  // مكون للتحقق من المصادقة
   const ProtectedRoute = ({ children }) => {
     if (isLoading) {
       return <div style={{ 
@@ -35,7 +33,6 @@ function App() {
     return isAuthenticated ? children : <Navigate to="/login" replace />;
   };
 
-  // مكون للصفحات التي تتطلب عدم المصادقة (مثل تسجيل الدخول)
   const PublicRoute = ({ children }) => {
     if (isLoading) {
       return <div style={{ 
@@ -66,7 +63,7 @@ function App() {
             <Home onLogout={() => setIsAuthenticated(false)} />
           </ProtectedRoute>
         } />
-        <Route path="/project/:projectId" element={
+        <Route path="/projects/getprojectTasks/:projectId" element={
           <ProtectedRoute>
             <ProjectDetails />
           </ProtectedRoute>

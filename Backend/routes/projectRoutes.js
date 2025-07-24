@@ -13,6 +13,6 @@ router.get('/getProjectDetails/:id', authenticateToken,isAdmin,projectController
 router.put('/updateprojects/:id', authenticateToken, isAdmin, validate(projectSchema), projectController.updateProject);
 router.delete('/deleteprojects/:id', authenticateToken, isAdmin, projectController.deleteProject);
 router.get('/getprojectUsers/:id', authenticateToken, projectController.getprojectUsers);
-router.get('/getprojectTasks/:id', authenticateToken, projectController.getprojectTasks);
+router.get('/getprojectTasks/:id', authenticateToken, isAdmin, projectController.getprojectTasks);
 
 module.exports = router;
