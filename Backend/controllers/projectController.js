@@ -13,7 +13,7 @@ async function isUsersExisting(user_ids) {
     return result.rows.length === user_ids.length;
 }
 
- async function isProjectExisting(project_id){
+async function isProjectExisting(project_id){
     const projectExist = await db.query(
         `SELECT id FROM projects WHERE id =$1`,
         [project_id]
@@ -114,11 +114,7 @@ exports.getProjectDetails = async (req, res) => {
       
       const project = await db.query(
         `SELECT p.*, 
-         json_agg(json_build_object(
-           'id', u.id,
-           'name', u.name,
-           'email', u.email
-         )) as users
+         json_agg(json_build_object('id', u.id,'name', u.name, 'email', u.email)) as users
          FROM projects p
          LEFT JOIN project_users pu ON p.id = pu.project_id
          LEFT JOIN users u ON pu.user_id = u.id
@@ -352,42 +348,73 @@ exports.getprojectTasks = async(req,res) => {
             });
         }
 
-        const result = await db.query(
+        const projectResult = await db.query(
             `SELECT 
                 p.id as project_id, 
                 p.name as project_name,
                 p.description as project_description,
-                p.user_id as user_id,
-                COALESCE(json_agg(
-                    CASE WHEN t.id IS NOT NULL THEN
-                        json_build_object(
-                            'id', t.id,
-                            'name', t.name,
-                            'status', t.status,
-                            'start_date', t.start_date,
-                            'end_date', t.end_date,
-                            'user_id',t.user_id,
-                            'created_at', t.created_at
-                        )
-                    END
-                ) FILTER (WHERE t.id IS NOT NULL), '[]') as tasks
+                p.admin_id
             FROM projects p
-            LEFT JOIN tasks t ON p.id = t.project_id
-            WHERE p.id = $1
-            GROUP BY p.id, p.name, p.description`,
+            WHERE p.id = $1`,
             [id]
         );
 
-        if (result.rows.length === 0) {
+        if (projectResult.rows.length === 0) {
             return res.status(404).json({
                 success: false,
                 message: "Project not found"
             });
         }
 
+        const usersResult = await db.query(
+            `SELECT u.id, u.name, u.surname, u.email 
+             FROM users u 
+             JOIN project_users pu ON u.id = pu.user_id 
+             WHERE pu.project_id = $1`,
+            [id]
+        );
+
+        const tasksResult = await db.query(
+            `SELECT 
+                t.id,
+                t.name,
+                t.status,
+                t.start_date,
+                t.end_date,
+                t.user_id,
+                t.created_at,
+                u.name as user_name,
+                u.surname as user_surname
+            FROM tasks t
+            LEFT JOIN users u ON t.user_id = u.id
+            WHERE t.project_id = $1
+            ORDER BY t.created_at DESC`,
+            [id]
+        );
+
+        const formattedTasks = tasksResult.rows.map(task => ({
+            id: task.id,
+            name: task.name,
+            status: task.status,
+            start_date: task.start_date,
+            end_date: task.end_date,
+            user_id: task.user_id,
+            user_name: task.user_name ? `${task.user_name} ${task.user_surname || ''}`.trim() : null,
+            created_at: task.created_at
+        }));
+
+        const responseData = {
+            project_id: projectResult.rows[0].project_id,
+            project_name: projectResult.rows[0].project_name,
+            project_description: projectResult.rows[0].project_description,
+            admin_id: projectResult.rows[0].admin_id,
+            users: usersResult.rows,
+            tasks: formattedTasks
+        };
+
         return res.status(200).json({
             success: true,
-            data: result.rows[0]
+            data: responseData
         });
 
     } catch (error) {
@@ -398,6 +425,5 @@ exports.getprojectTasks = async(req,res) => {
         });
     }
 }
-
 
 exports.isProjectExisting = isProjectExisting;

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import AddTaskModal from '../components/AddTaskModal';
 import { getprojectTasks } from '../services/projectApi';
+import { getAllUsers } from '../services/authApi'; 
 
 const ProjectDetails = ({ user }) => {
   const { projectId } = useParams();
@@ -11,7 +12,6 @@ const ProjectDetails = ({ user }) => {
   const [showAddTaskModal, setShowAddTaskModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [refreshKey, setRefreshKey] = useState(0);
   const isAdmin = user && user.is_admin;
 
   useEffect(() => {
@@ -20,48 +20,47 @@ const ProjectDetails = ({ user }) => {
         setLoading(true);
         setError(null);
         
+        console.log('Fetching data for project ID:', projectId);
         const response = await getprojectTasks(projectId);
-        console.log('API Response:', response);
+        console.log('Full API Response:', response); 
         
-        if (response.success) {
-          setProject({
+        // Get project users from your API
+        const usersResponse = await getAllUsers(); // Add this API call
+        console.log('Users Response:', usersResponse);
+        
+        if (response.success && response.data) {
+          const projectData = {
             id: response.data.project_id,
             name: response.data.project_name,
             description: response.data.project_description,
-            users: response.data.users || []
-          });
+            admin_id: response.data.admin_id,
+            users: usersResponse.data || [] // Use the users from API response
+          };
           
-          // Ensure tasks is always an array
-          const receivedTasks = Array.isArray(response.data.tasks) 
-            ? response.data.tasks.map(task => ({
-                ...task,
-                // Add any missing required fields with defaults
-                status: task.status || 'Not Started',
-                start_date: task.start_date || null,
-                end_date: task.end_date || null
-              }))
-            : [];
-            
-          setTasks(receivedTasks);
-        } else {
-          setError(response.message || 'Failed to load project data');
+          setProject(projectData);
+          setTasks(response.data.tasks || []);
         }
       } catch (err) {
-        console.error('Error fetching project:', err);
-        setError('Network error. Please try again.');
+        console.error('Error:', err);
+        setError(err.message || 'Failed to load data');
       } finally {
         setLoading(false);
       }
     };
 
-    fetchProjectData();
-  }, [projectId, refreshKey]);
+    if (projectId) {
+      fetchProjectData();
+    } else {
+      setError('No project ID provided');
+      setLoading(false);
+    }
+  }, [projectId]);
 
   const handleTaskAdded = async () => {
     try {
       setLoading(true);
       const response = await getprojectTasks(projectId);
-      if (response.success) {
+      if (response.success && response.data) {
         setTasks(response.data.tasks || []);
       }
     } catch (err) {
@@ -69,10 +68,6 @@ const ProjectDetails = ({ user }) => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleRefresh = () => {
-    setRefreshKey(prev => prev + 1);
   };
 
   if (loading) {
@@ -87,20 +82,12 @@ const ProjectDetails = ({ user }) => {
     return (
       <div style={styles.errorContainer}>
         <div style={styles.error}>{error}</div>
-        <div style={styles.buttonGroup}>
-          <button 
-            style={styles.retryButton}
-            onClick={handleRefresh}
-          >
-            Retry
-          </button>
-          <button 
-            style={styles.backButton}
-            onClick={() => navigate(-1)}
-          >
-            Go Back
-          </button>
-        </div>
+        <button 
+          style={styles.retryButton}
+          onClick={() => window.location.reload()}
+        >
+          Retry
+        </button>
       </div>
     );
   }
@@ -134,20 +121,11 @@ const ProjectDetails = ({ user }) => {
         </div>
         <div style={styles.headerRight}>
           <button 
-            style={styles.refreshButton}
-            onClick={handleRefresh}
-            title="Refresh data"
+            style={styles.addButton}
+            onClick={() => setShowAddTaskModal(true)}
           >
-            ↻ Refresh
+            + Add Task
           </button>
-          {isAdmin && (
-            <button 
-              style={styles.addButton}
-              onClick={() => setShowAddTaskModal(true)}
-            >
-              + Add Task
-            </button>
-          )}
         </div>
       </div>
 
@@ -159,20 +137,26 @@ const ProjectDetails = ({ user }) => {
         </p>
       </div>
 
+      {/* Project Users Section */}
+      {project.users && project.users.length > 0 && (
+        <div style={styles.sectionContainer}>
+          <h3 style={styles.sectionTitle}>Project Members ({project.users.length})</h3>
+          <div style={styles.usersContainer}>
+            {project.users.map(user => (
+              <div key={user.id} style={styles.userCard}>
+                <span style={styles.userName}>
+                  {user.name} {user.surname || ''}
+                </span>
+                <span style={styles.userEmail}>{user.email}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Tasks Section */}
       <div style={styles.sectionContainer}>
-        <div style={styles.sectionHeader}>
-          <h3 style={styles.sectionTitle}>Tasks ({tasks.length})</h3>
-          {tasks.length > 0 && (
-            <button 
-              style={styles.smallRefreshButton}
-              onClick={handleRefresh}
-              title="Refresh tasks"
-            >
-              ↻
-            </button>
-          )}
-        </div>
+        <h3 style={styles.sectionTitle}>Tasks ({tasks.length})</h3>
         <div style={styles.tableContainer}>
           <table style={styles.table}>
             <thead>
@@ -191,15 +175,9 @@ const ProjectDetails = ({ user }) => {
                   <tr key={task.id} style={styles.tr}>
                     <td style={styles.td}>{task.id}</td>
                     <td style={styles.td}>{task.name}</td>
-                    <td style={styles.td}>
-                      {task.user_id ? `User ${task.user_id}` : 'Unassigned'}
-                    </td>
-                    <td style={{
-                      ...styles.td,
-                      color: getStatusColor(task.status),
-                      fontWeight: 'bold'
-                    }}>
-                      {task.status}
+                    <td style={styles.td}>{task.user_name || 'Unassigned'}</td>
+                    <td style={{...styles.td, color: getStatusColor(task.status)}}>
+                      {task.status || 'Not Started'}
                     </td>
                     <td style={styles.td}>
                       {task.start_date ? formatDate(task.start_date) : 'N/A'}
@@ -213,12 +191,6 @@ const ProjectDetails = ({ user }) => {
                 <tr>
                   <td colSpan="6" style={styles.noTasks}>
                     No tasks found for this project
-                    <button 
-                      style={styles.smallRetryButton}
-                      onClick={handleRefresh}
-                    >
-                      Try Again
-                    </button>
                   </td>
                 </tr>
               )}
@@ -232,12 +204,9 @@ const ProjectDetails = ({ user }) => {
         <AddTaskModal
           show={showAddTaskModal}
           onClose={() => setShowAddTaskModal(false)}
-          onTaskAdded={() => {
-            setShowAddTaskModal(false);
-            handleRefresh();
-          }}
+          onTaskAdded={handleTaskAdded}
           projectId={project.id}
-          users={project.users}
+          users={project.users} // This should now have the users data
         />
       )}
     </div>
@@ -246,29 +215,20 @@ const ProjectDetails = ({ user }) => {
 
 // Helper functions
 const formatDate = (dateString) => {
-  try {
-    if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return isNaN(date.getTime()) 
-      ? 'Invalid Date' 
-      : date.toLocaleDateString('en-US', { 
-          year: 'numeric', 
-          month: 'short', 
-          day: 'numeric' 
-        });
-  } catch (e) {
-    console.error('Error formatting date:', e);
-    return 'Invalid Date';
-  }
+  const options = { year: 'numeric', month: 'short', day: 'numeric' };
+  return new Date(dateString).toLocaleDateString(undefined, options);
 };
 
 const getStatusColor = (status) => {
-  if (!status) return '#9E9E9E';
-  switch (status.toLowerCase()) {
-    case 'completed': return '#4CAF50';
-    case 'in progress': return '#FFC107';
-    case 'not started': return '#F44336';
-    default: return '#9E9E9E';
+  switch (status?.toLowerCase()) {
+    case 'completed':
+      return '#4CAF50';
+    case 'in progress':
+      return '#FFC107';
+    case 'not started':
+      return '#F44336';
+    default:
+      return '#9E9E9E';
   }
 };
 
@@ -285,7 +245,7 @@ const styles = {
     justifyContent: 'center',
     alignItems: 'center',
     height: '100vh',
-    backgroundColor: '#1a1723',
+    backgroundColor: '#1a1723', 
   },
   loading: {
     color: '#ffffff',
@@ -303,37 +263,22 @@ const styles = {
     color: '#ff6b6b',
     fontSize: '18px',
     marginBottom: '20px',
-    textAlign: 'center',
-    maxWidth: '80%',
-  },
-  buttonGroup: {
-    display: 'flex',
-    gap: '10px',
   },
   header: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: '24px',
-    flexWrap: 'wrap',
-    gap: '10px',
   },
   headerLeft: {
     display: 'flex',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: '10px',
-  },
-  headerRight: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
   },
   projectTitle: {
     fontSize: '24px',
     fontWeight: '600',
     color: '#ffffff',
-    margin: 0,
+    margin: '0 0 0 16px',
   },
   backButton: {
     background: '#5E4B7A',
@@ -343,10 +288,11 @@ const styles = {
     padding: '8px 16px',
     cursor: 'pointer',
     fontSize: '14px',
-    transition: 'all 0.2s',
-    ':hover': {
-      background: '#6d5a8a',
-    },
+  },
+  headerRight: {
+    display: 'flex',
+    gap: '10px',
+    alignItems: 'center'
   },
   addButton: {
     background: '#6a1b9a',
@@ -357,23 +303,10 @@ const styles = {
     cursor: 'pointer',
     fontSize: '14px',
     fontWeight: '500',
-    transition: 'all 0.2s',
-    ':hover': {
-      background: '#7d2db3',
-    },
-  },
-  refreshButton: {
-    background: '#4B3B5C',
-    color: '#ffffff',
-    border: 'none',
-    borderRadius: '4px',
-    padding: '8px 16px',
-    cursor: 'pointer',
-    fontSize: '14px',
-    transition: 'all 0.2s',
-    ':hover': {
-      background: '#5E4B7A',
-    },
+    transition: 'background-color 0.2s',
+    '&:hover': {
+      backgroundColor: '#8e24aa'
+    }
   },
   descriptionContainer: {
     marginBottom: '32px',
@@ -384,44 +317,23 @@ const styles = {
   descriptionText: {
     color: '#D0D0D0',
     lineHeight: '1.6',
-    whiteSpace: 'pre-line',
   },
   sectionContainer: {
     marginBottom: '32px',
-  },
-  sectionHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    marginBottom: '16px',
   },
   sectionTitle: {
     fontSize: '20px',
     fontWeight: '500',
     color: '#ffffff',
-    margin: 0,
-  },
-  smallRefreshButton: {
-    background: 'transparent',
-    color: '#ffffff',
-    border: 'none',
-    borderRadius: '4px',
-    padding: '5px 8px',
-    cursor: 'pointer',
-    fontSize: '14px',
-    transition: 'all 0.2s',
-    ':hover': {
-      background: '#4B3B5C',
-    },
+    marginBottom: '16px',
   },
   tableContainer: {
     overflowX: 'auto',
-    borderRadius: '8px',
-    border: '1px solid #4B3B5C',
   },
   table: {
     width: '100%',
-    borderCollapse: 'collapse',
+    borderCollapse: 'separate',
+    borderSpacing: '0 8px',
   },
   th: {
     backgroundColor: '#2D2540',
@@ -429,19 +341,14 @@ const styles = {
     fontWeight: '500',
     padding: '12px 16px',
     textAlign: 'left',
-    borderBottom: '1px solid #4B3B5C',
   },
   tr: {
     backgroundColor: '#23222A',
-    ':hover': {
-      backgroundColor: '#2D2540',
-    },
   },
   td: {
     padding: '12px 16px',
     color: '#D0D0D0',
     borderBottom: '1px solid #4B3B5C',
-    whiteSpace: 'nowrap',
   },
   noTasks: {
     textAlign: 'center',
@@ -456,24 +363,6 @@ const styles = {
     padding: '10px 20px',
     cursor: 'pointer',
     fontSize: '14px',
-    transition: 'all 0.2s',
-    ':hover': {
-      background: '#6d5a8a',
-    },
-  },
-  smallRetryButton: {
-    background: 'transparent',
-    color: '#ffffff',
-    border: 'none',
-    borderRadius: '4px',
-    padding: '5px 10px',
-    cursor: 'pointer',
-    fontSize: '14px',
-    marginLeft: '10px',
-    transition: 'all 0.2s',
-    ':hover': {
-      background: '#4B3B5C',
-    },
   },
 };
 

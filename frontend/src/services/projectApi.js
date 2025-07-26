@@ -118,59 +118,24 @@ const makeRequest = async (requestFn, maxRetries = 3) => {
     }
   }
 };
+
 export const getProjects = async () => {
   const response = await apiClient.get(API_ENDPOINTS.GET_PROJECTS);
   return response.data;
 };
 
+// FIXED: Simplified and improved error handling
 export const getprojectTasks = async (projectId) => {
   try {
-    if (!projectId) {
-      throw new Error('Project ID is required');
-    }
-
-    const token = localStorage.getItem('token');
-    if (!token) {
-      throw new Error('Authentication required');
-    }
-
-    const response = await apiClient.get(`${API_ENDPOINTS.GET_PROJECT_TASKS}/${projectId}`, {
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      }
-    });
-
-    if (!response.data) {
-      throw new Error('No data received from server');
-    }
-
+    console.log('Fetching project tasks for ID:', projectId);
+    const response = await apiClient.get(`${API_ENDPOINTS.GET_PROJECT_TASKS}/${projectId}`);
     console.log('Project tasks response:', response.data);
 
-    return {
-      success: true,
-      data: response.data
-    };
+    // Return the response as-is since backend now provides proper structure
+    return response.data;
   } catch (error) {
-    console.error('Error fetching project tasks:', error);
-    if (error.response?.status === 500) {
-      return {
-        success: false,
-        message: 'Server error - please try again later'
-      };
-    }
-    if (error.response?.status === 401) {
-      localStorage.removeItem('token');
-      window.location.href = '/login';
-      return {
-        success: false,
-        message: 'Please login again'
-      };
-    }
-    return {
-      success: false,
-      message: error.message || 'Failed to fetch project tasks'
-    };
+    console.error('Error in getprojectTasks:', error);
+    throw error;
   }
 };
 
