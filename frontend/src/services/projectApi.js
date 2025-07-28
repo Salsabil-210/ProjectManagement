@@ -124,14 +124,12 @@ export const getProjects = async () => {
   return response.data;
 };
 
-// FIXED: Simplified and improved error handling
 export const getprojectTasks = async (projectId) => {
   try {
     console.log('Fetching project tasks for ID:', projectId);
     const response = await apiClient.get(`${API_ENDPOINTS.GET_PROJECT_TASKS}/${projectId}`);
     console.log('Project tasks response:', response.data);
 
-    // Return the response as-is since backend now provides proper structure
     return response.data;
   } catch (error) {
     console.error('Error in getprojectTasks:', error);

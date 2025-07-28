@@ -47,7 +47,6 @@ const verifyToken = (token) => {
     }
 };
 
-const strictPasswordRegex = /^(?=.*[A-Za-z])[A-Za-z\d\W]{6,20}$/;
 
 const generateEmailVerificationToken = () => {
     return generateSecureToken();
@@ -209,7 +208,7 @@ exports.logout = async (req, res) => {
         if (accesstoken) {
             tokenBlacklist.add(accesstoken);
         }
-        res.clearCookie('accesstoken',accesstoken,{
+        res.clearCookie('accesstoken',{
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             sameSite: 'strict'
@@ -235,35 +234,81 @@ exports.logout = async (req, res) => {
 };
 
 exports.updateUsers = async (req, res) => {
-   try{
-  const {userId} = req.params;
-  const{name,surname,email,password,is_admin} = req.body;
-  if(!name || !surname || !email || !password || ! typeof is_admin !== 'boolean'){
-    return res.status(400).json({
-        sucess:false,
-        message:"at least one input is required to being update"
-    });
-
-    const existinguser = await db.query(
-    `SELECT FROM users WHERE id id = $1`,
-     [userId]
-    );
-
-    if(!existinguser){
-   return res.status(404).json({
-    sucess:false,
-    message:"user don't exist"
-   });
-   
+    try {
+      const { id } = req.params;
+      const { name, surname, email, password, is_admin } = req.body;
+  
+      if (
+        !name &&
+        !surname &&
+        !email &&
+        !password &&
+        typeof is_admin !== 'boolean'
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "At least one input is required to be updated",
+        });
+      }
+  
+      const existingUserResult = await db.query(
+        `SELECT * FROM users WHERE id = $1`,
+        [id]
+      );
+  
+      if (existingUserResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "User doesn't exist",
+        });
+      }
+  
+      const fields = [];
+      const values = [];
+      let idx = 1;
+  
+      if (name) {
+        fields.push(`name = $${idx++}`);
+        values.push(name);
+      }
+      if (surname) {
+        fields.push(`surname = $${idx++}`);
+        values.push(surname);
+      }
+      if (email) {
+        fields.push(`email = $${idx++}`);
+        values.push(email);
+      }
+      if (password) {
+        fields.push(`password = $${idx++}`);
+        values.push(password);
+      }
+      if (typeof is_admin === 'boolean') {
+        fields.push(`is_admin = $${idx++}`);
+        values.push(is_admin);
+      }
+  
+      values.push(id);
+  
+      const query = `UPDATE users SET ${fields.join(', ')} WHERE id = $${idx} RETURNING *`;
+  
+      const updateResult = await db.query(query, values);
+  
+      return res.status(200).json({
+        success: true,
+        message: "User updated successfully",
+        user: updateResult.rows[0],
+      });
+  
+    } catch (error) {
+      console.error(error);
+      return res.status(500).json({
+        success: false,
+        message: "Server error during updating user",
+      });
     }
-  }
-   }catch(error){
-    return res.status(500).json({
-        sucess:false,
-        message:"server Error during updating user"
-    })
-   }
-};
+  };
+  
 
 exports.addUser = async (req, res) => {
     try {
@@ -449,7 +494,6 @@ exports.forgotPassword = async (req, res) => {
             [resetCode, resetCodeExpires, user.id]
         );
 
-        // Configure email transporter
         const transporter = nodemailer.createTransport({
             service: "gmail",
             auth: {
@@ -807,7 +851,6 @@ exports.refreshToken = async (req, res) => {
             });
         }
 
-        // Verify user still exists
         const user = await db.query('SELECT id FROM users WHERE id = $1', [payload.user]);
         if (user.rows.length === 0) {
             return res.status(401).json({

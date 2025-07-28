@@ -1,5 +1,7 @@
+
 const Joi = require("joi");
-const db = require('../config/db');
+
+const strictPasswordRegex = /^(?=.*[A-Za-z])[A-Za-z\d\W]{6,20}$/;
 
 const validateEmail = (email) => {
     const schema = Joi.string()
@@ -17,7 +19,7 @@ const validateEmail = (email) => {
 };
 
 const strictPasswordSchema = Joi.string()
-  .pattern(/^(?=.*[A-Za-z])[A-Za-z\d\W]{6,20}$/)
+  .pattern(strictPasswordRegex)
   .required()
   .messages({
     "string.pattern.base": "Password must be 6-20 characters, contain at least one letter, and not be only digits or symbols.",
@@ -70,13 +72,7 @@ const registerValidation = Joi.object({
             "string.pattern.base": "Email must be a valid format and end with .com",
             "any.required": "Email is required",
         }),
-     password: Joi.string()
-      .pattern(/^(?=.*[A-Za-z])[A-Za-z\d\W]{6,20}$/)
-      .required()
-      .messages({
-        "string.pattern.base": "Password must be 6-20 characters, contain at least one letter, and not be only digits or symbols.",
-        "any.required": "Password is required"
-      }),
+    password: strictPasswordSchema,
     is_admin: Joi.boolean().optional()
 });
 
@@ -122,13 +118,7 @@ const newPasswordValidation = Joi.object({
             "string.pattern.base": "Reset token must contain only numbers",
             "any.required": "Reset token is required",
         }),
-    newPassword: Joi.string()
-        .pattern(/^(?=.*[A-Za-z])[A-Za-z\d\W]{6,20}$/)
-        .required()
-        .messages({
-            "string.pattern.base": "Password must be 6-20 characters, contain at least one letter, and not be only digits or symbols.",
-            "any.required": "New password is required"
-        }),
+    newPassword: strictPasswordSchema,
 });
 
 const profileUpdateValidation = Joi.object({
@@ -170,13 +160,7 @@ const changePasswordValidation = Joi.object({
         .messages({
             "any.required": "Current password is required",
         }),
-    newPassword: Joi.string()
-        .pattern(/^(?=.*[A-Za-z])[A-Za-z\d\W]{6,20}$/)
-        .required()
-        .messages({
-            "string.pattern.base": "Password must be 6-20 characters, contain at least one letter, and not be only digits or symbols.",
-            "any.required": "New password is required"
-        }),
+    newPassword: strictPasswordSchema,
 });
 
 const validate = (schema) => {
@@ -201,22 +185,22 @@ const validate = (schema) => {
 };
 
 module.exports = {
+    strictPasswordRegex,
+    validateEmail,
+    validatePassword,
+    validateResetToken,
+    
     registerValidation,
     loginValidation,
     passwordResetValidation,
     newPasswordValidation,
     profileUpdateValidation,
     changePasswordValidation,
-    
-    validateEmail,
-    validatePassword,
-    validateResetToken,
-    strictPasswordSchema,
-    
+
     validateRegistration: validate(registerValidation),
     validateLogin: validate(loginValidation),
     validatePasswordReset: validate(passwordResetValidation),
     validateNewPassword: validate(newPasswordValidation),
     validateProfileUpdate: validate(profileUpdateValidation),
     validateChangePassword: validate(changePasswordValidation),
-}; 
+};

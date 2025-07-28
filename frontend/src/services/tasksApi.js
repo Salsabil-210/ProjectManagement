@@ -105,7 +105,7 @@ export const getTasksByProject = async (projectId) => {
     }
 
     const response = await apiClient.get(
-      `${API_ENDPOINTS.GET_TASK_BY_PROJECT}/${projectId}` // هنا تستخدم projectId
+      `${API_ENDPOINTS.GET_TASK_BY_PROJECT}/${projectId}`
     );
 
     return response.data;

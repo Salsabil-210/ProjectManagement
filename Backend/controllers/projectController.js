@@ -119,7 +119,7 @@ exports.getProjectDetails = async (req, res) => {
          LEFT JOIN project_users pu ON p.id = pu.project_id
          LEFT JOIN users u ON pu.user_id = u.id
          WHERE p.id = $1
-         GROUP BY p.id`,
+         GROUP BY p.id`,S
         [id]
       );
   

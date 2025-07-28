@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { logoutUser, addUser, getAllUsers, deleteUser } from '../services/authApi';
+import { logoutUser, addUser, getAllUsers, deleteUser, updateUser } from '../services/authApi';
 import { getProjects, addProject, updateProject, deleteProject } from '../services/projectApi';
+import EditUserModal from '../components/EditUserModal';
 
 const Home = ({ onLogout }) => {
   const navigate = useNavigate();
@@ -44,6 +45,9 @@ const Home = ({ onLogout }) => {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [deleteUserModal, setDeleteUserModal] = useState(false);
   const [userToDelete, setUserToDelete] = useState(null);
+  const [editUserModal, setEditUserModal] = useState(false);
+  const [userToEdit, setUserToEdit] = useState(null);
+  const [editUserLoading, setEditUserLoading] = useState(false);
 
   const fetchUsers = useCallback(async () => {
     try {
@@ -59,27 +63,27 @@ const Home = ({ onLogout }) => {
     }
   }, []);
 
-const fetchProjects = useCallback(async () => {
-  try {
-    const token = localStorage.getItem('token');
-    if (!token) {
-      navigate('/login');
-      return;
+  const fetchProjects = useCallback(async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        navigate('/login');
+        return;
+      }
+      setLoading(true);
+      const response = await getProjects();
+      if (response.success) {
+        setProjects(response.data);
+      }
+    } catch (error) {
+      console.error('Error fetching projects:', error);
+      if (error.response?.status === 401) {
+        navigate('/login');
+      }
+    } finally {
+      setLoading(false);
     }
-    setLoading(true);
-    const response = await getProjects();
-    if (response.success) {
-      setProjects(response.data);
-    }
-  } catch (error) {
-    console.error('Error fetching projects:', error);
-    if (error.response?.status === 401) {
-      navigate('/login');
-    }
-  } finally {
-    setLoading(false);
-  }
-}, [navigate]);
+  }, [navigate]);
 
   useEffect(() => {
     fetchUsers();
@@ -119,6 +123,29 @@ const fetchProjects = useCallback(async () => {
       alert('Error adding user. Please try again.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openEditUserModal = (user) => {
+    setUserToEdit(user);
+    setEditUserModal(true);
+  };
+
+  const handleUpdateUser = async (userId, userData) => {
+    try {
+      setEditUserLoading(true);
+      const response = await updateUser(userId, userData);
+      if (response.success) {
+        setEditUserModal(false);
+        fetchUsers();
+      } else {
+        alert(response.message || 'Failed to update user.');
+      }
+    } catch (error) {
+      console.error('Error updating user:', error);
+      alert('Error updating user. Please try again.');
+    } finally {
+      setEditUserLoading(false);
     }
   };
 
@@ -235,18 +262,15 @@ const fetchProjects = useCallback(async () => {
     
     try {
       setLoading(true);
-      console.log('Deleting project:', projectToDelete); // Debug log
+      console.log('Deleting project:', projectToDelete);
     
       const response = await deleteProject(projectToDelete);
     
       if (response.success) {
-        // Close modal first
         setDeleteProjectModal(false);
         setProjectToDelete(null);
-        // Then refresh the projects list
         await fetchProjects();
       } else {
-        // Show error message
         alert(response.message || 'Failed to delete project.');
       }
     } catch (error) {
@@ -373,7 +397,13 @@ const fetchProjects = useCallback(async () => {
                       {user.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'}
                     </td>
                     <td style={styles.td}>
-                      <span style={styles.editIcon} title="Edit">&#9998;</span>
+                      <span 
+                        style={styles.editIcon} 
+                        title="Edit"
+                        onClick={() => openEditUserModal(user)}
+                      >
+                        &#9998;
+                      </span>
                       <span
                         style={styles.deleteIcon}
                         title="Delete"
@@ -415,7 +445,7 @@ const fetchProjects = useCallback(async () => {
                       <span 
                         style={styles.detailsIcon} 
                         title="Details" 
-                        onClick={() => navigate(`/projects/getprojectTasks/${project.id}`)} // Updated path
+                        onClick={() => navigate(`/projects/getprojectTasks/${project.id}`)}
                       >
                         &#128193;
                       </span>
@@ -652,6 +682,14 @@ const fetchProjects = useCallback(async () => {
             </div>
           </div>
         </div>
+      )}
+      {editUserModal && userToEdit && (
+        <EditUserModal
+          user={userToEdit}
+          onClose={() => setEditUserModal(false)}
+          onSave={handleUpdateUser}
+          loading={editUserLoading}
+        />
       )}
     </div>
   );

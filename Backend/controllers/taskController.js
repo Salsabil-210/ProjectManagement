@@ -8,7 +8,13 @@ async function isUserExisting(user_id) {
     );
     return result.rows.length > 0;
 }
-
+async function isUserInproject(user_id,project_id){
+    const result= await db.query(
+        `SELECT *FROM project_users WHERE user_id =$1 AND project_id =$2`,
+        [user_id,project_id]
+    );
+    return result.rows.Length >0;
+}
 async function isTaskExist(task_id) {
     const result = await db.query(
         `SELECT id FROM tasks WHERE id = $1`,
@@ -43,6 +49,17 @@ exports.addTask = async (req, res) => {
                 message:'project Not found to add!'
              });
           }
+
+          const isProjectMember = await isUserInproject(user_id, project_id);
+
+        if(! isProjectMember){
+            return res.staus(403).json({
+                sucess:false,
+                message :`this user is not a member of the project`
+            });
+        }
+
+
 
         const newTask = await db.query(
             `INSERT INTO tasks (admin_id,name, status, is_completed, start_date, end_date, user_id, project_id)
@@ -117,12 +134,6 @@ exports.updateTask = async (req, res) => {
                 message: 'Task ID is required in params.'
             });
         }
-        if(!(await isUserExisting(user_id))){
-            return res.status(404).json({
-                sucess:false,
-                message:`The User Not found !`
-            });
-        }
 
         if (!(await isTaskExist(id))) {
             return res.status(404).json({
@@ -131,25 +142,62 @@ exports.updateTask = async (req, res) => {
             });
         }
 
+        const taskResult = await db.query(
+            'SELECT project_id FROM tasks WHERE id = $1',
+            [id]
+        );
+
+        const project_id = taskResult.rows[0].project_id;
+
+        if (user_id) {
+            if (!(await isUserExisting(user_id))) {
+                return res.status(404).json({
+                    success: false,
+                    message: 'The User Not found!'
+                });
+            }
+
+            const isProjectMember = await isUserInproject(user_id, project_id);
+            if (!isProjectMember) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Cannot assign task to user who is not a project member'
+                });
+            }
+        }
+
         const updatedTask = await db.query(
             `UPDATE tasks
-             SET name = $1, status = $2, is_completed = $3, start_date = $4, end_date = $5, user_id = $6
+             SET name = COALESCE($1, name),
+                 status = COALESCE($2, status),
+                 is_completed = COALESCE($3, is_completed),
+                 start_date = COALESCE($4, start_date),
+                 end_date = COALESCE($5, end_date),
+                 user_id = COALESCE($6, user_id),
+                 updated_at = CURRENT_TIMESTAMP
              WHERE id = $7
              RETURNING *`,
             [name, status, is_completed, start_date, end_date, user_id, id]
         );
 
+        if (updatedTask.rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: 'Failed to update task'
+            });
+        }
+
         return res.status(200).json({
             success: true,
-            message: 'Task updated successfully.',
+            message: 'Task updated successfully',
             data: updatedTask.rows[0]
         });
 
     } catch (error) {
-        console.error(error);
+        console.error('Error updating task:', error);
         return res.status(500).json({
             success: false,
-            message: 'Server error while updating task.'
+            message: 'Server error while updating task'
         });
     }
 };

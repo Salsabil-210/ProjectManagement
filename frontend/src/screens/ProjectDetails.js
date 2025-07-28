@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import AddTaskModal from '../components/AddTaskModal';
+import TaskDetailsModal from '../components/TaskDetailsModal'; 
 import { getprojectTasks } from '../services/projectApi';
 import { getAllUsers } from '../services/authApi'; 
 
@@ -12,6 +13,8 @@ const ProjectDetails = ({ user }) => {
   const [showAddTaskModal, setShowAddTaskModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [showTaskDetailsModal, setShowTaskDetailsModal] = useState(false);
   const isAdmin = user && user.is_admin;
 
   useEffect(() => {
@@ -24,8 +27,7 @@ const ProjectDetails = ({ user }) => {
         const response = await getprojectTasks(projectId);
         console.log('Full API Response:', response); 
         
-        // Get project users from your API
-        const usersResponse = await getAllUsers(); // Add this API call
+        const usersResponse = await getAllUsers(); 
         console.log('Users Response:', usersResponse);
         
         if (response.success && response.data) {
@@ -34,7 +36,7 @@ const ProjectDetails = ({ user }) => {
             name: response.data.project_name,
             description: response.data.project_description,
             admin_id: response.data.admin_id,
-            users: usersResponse.data || [] // Use the users from API response
+            users: usersResponse.data || [] 
           };
           
           setProject(projectData);
@@ -68,6 +70,11 @@ const ProjectDetails = ({ user }) => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleTaskDetails = (task) => {
+    setSelectedTask(task);
+    setShowTaskDetailsModal(true);
   };
 
   if (loading) {
@@ -137,22 +144,6 @@ const ProjectDetails = ({ user }) => {
         </p>
       </div>
 
-      {/* Project Users Section */}
-      {project.users && project.users.length > 0 && (
-        <div style={styles.sectionContainer}>
-          <h3 style={styles.sectionTitle}>Project Members ({project.users.length})</h3>
-          <div style={styles.usersContainer}>
-            {project.users.map(user => (
-              <div key={user.id} style={styles.userCard}>
-                <span style={styles.userName}>
-                  {user.name} {user.surname || ''}
-                </span>
-                <span style={styles.userEmail}>{user.email}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Tasks Section */}
       <div style={styles.sectionContainer}>
@@ -167,6 +158,7 @@ const ProjectDetails = ({ user }) => {
                 <th style={styles.th}>Status</th>
                 <th style={styles.th}>Start Date</th>
                 <th style={styles.th}>End Date</th>
+                <th style={styles.th}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -185,11 +177,21 @@ const ProjectDetails = ({ user }) => {
                     <td style={styles.td}>
                       {task.end_date ? formatDate(task.end_date) : 'N/A'}
                     </td>
+                    {/* In the Tasks Section table body, replace the Details button with: */}
+                <td style={styles.td}>
+                  <span 
+               style={styles.detailsIcon}
+                onClick={() => handleTaskDetails(task)}
+               title="Details"
+                >
+               📁
+            </span>
+                </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan="6" style={styles.noTasks}>
+                  <td colSpan="7" style={styles.noTasks}>
                     No tasks found for this project
                   </td>
                 </tr>
@@ -207,6 +209,18 @@ const ProjectDetails = ({ user }) => {
           onTaskAdded={handleTaskAdded}
           projectId={project.id}
           users={project.users} // This should now have the users data
+        />
+      )}
+
+      {/* Task Details Modal */}
+      {showTaskDetailsModal && selectedTask && (
+        <TaskDetailsModal
+          show={showTaskDetailsModal}
+          task={selectedTask}
+          onClose={() => setShowTaskDetailsModal(false)}
+          onUpdate={handleTaskAdded}
+          projectId={project.id}
+          users={project.users}
         />
       )}
     </div>
@@ -363,6 +377,19 @@ const styles = {
     padding: '10px 20px',
     cursor: 'pointer',
     fontSize: '14px',
+  },
+  detailsButton: {
+    background: '#007BFF',
+    color: '#ffffff',
+    border: 'none',
+    borderRadius: '4px',
+    padding: '8px 16px',
+    cursor: 'pointer',
+    fontSize: '14px',
+    transition: 'background-color 0.2s',
+    '&:hover': {
+      backgroundColor: '#0056b3'
+    }
   },
 };
 
