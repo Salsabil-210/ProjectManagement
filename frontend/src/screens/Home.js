@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { logoutUser, addUser, getAllUsers, deleteUser, updateUser } from '../services/authApi';
 import { getProjects, addProject, updateProject, deleteProject } from '../services/projectApi';
 import EditUserModal from '../components/EditUserModal';
+import EditProjectModal from '../components/EditProjectModal';
 
 const Home = ({ onLogout }) => {
   const navigate = useNavigate();
@@ -528,57 +529,14 @@ const Home = ({ onLogout }) => {
               </div>
             )}
             {editProjectModal && (
-              <div style={styles.modalOverlay}>
-                <div style={styles.modal}>
-                  <h3 style={styles.modalTitle}>Edit Project</h3>
-                  <form onSubmit={handleUpdateProject}>
-                    <input
-                      type="text"
-                      name="name"
-                      placeholder="Project Name"
-                      value={editProjectForm.name}
-                      onChange={handleEditProjectInputChange}
-                      style={styles.input}
-                      required
-                    />
-                    <textarea
-                      name="description"
-                      placeholder="Description"
-                      value={editProjectForm.description}
-                      onChange={handleEditProjectInputChange}
-                      style={{ ...styles.input, minHeight: 60 }}
-                      required
-                    />
-                    <input
-                      type="date"
-                      name="start_date"
-                      placeholder="Start Date"
-                      value={editProjectForm.start_date}
-                      onChange={handleEditProjectInputChange}
-                      style={styles.input}
-                      required
-                    />
-                    <input
-                      type="date"
-                      name="end_date"
-                      placeholder="End Date"
-                      value={editProjectForm.end_date}
-                      onChange={handleEditProjectInputChange}
-                      style={styles.input}
-                      required
-                    />
-                    {editProjectError && <div style={styles.error}>{editProjectError}</div>}
-                    <div style={styles.modalButtons}>
-                      <button type="submit" style={styles.submitBtn} disabled={editProjectLoading}>
-                        {editProjectLoading ? 'Saving...' : 'Save Changes'}
-                      </button>
-                      <button type="button" style={styles.cancelBtn} onClick={() => setEditProjectModal(false)}>
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              </div>
+              <EditProjectModal
+                editProjectForm={editProjectForm}
+                onInputChange={handleEditProjectInputChange}
+                onSubmit={handleUpdateProject}
+                onClose={() => setEditProjectModal(false)}
+                loading={editProjectLoading}
+                error={editProjectError}
+              />
             )}
             {deleteProjectModal && (
               <div style={styles.modalOverlay}>
