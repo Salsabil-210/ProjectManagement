@@ -121,7 +121,7 @@ export const getTasksByProject = async (projectId) => {
 
 export const getTasks = async (projectId) => {
   try {
-    const response = await apiClient.get(`/api/tasks?projectId=${projectId}`);
+    const response = await apiClient.get(`/tasks?projectId=${projectId}`);
     return {
       success: true,
       data: response.data
@@ -135,16 +135,7 @@ export const getTasks = async (projectId) => {
   }
 };
 
-export const updateTask = async (taskId, taskData) => {
-  const response = await axios.put(
-    `${API_URL}${API_ENDPOINTS.UPDATE_TASK}/${taskId}`,
-    taskData,
-    {
-      headers: getAuthHeaders(),
-    }
-  );
-  return response.data;
-};
+
 
 export const deleteTask = async (taskId) => {
   const response = await axios.delete(
