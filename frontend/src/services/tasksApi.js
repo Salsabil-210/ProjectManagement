@@ -88,14 +88,19 @@ const getAuthHeaders = () => {
 };
 
 export const addTask = async (taskData) => {
-  const response = await axios.post(
-    `${API_URL}${API_ENDPOINTS.ADD_TASK}`,
-    taskData,
-    {
-      headers: getAuthHeaders(),
-    }
-  );
-  return response.data;
+  try {
+    const response = await apiClient.post(
+      API_ENDPOINTS.ADD_TASK,
+      taskData
+    );
+    return { success: true, data: response.data };
+  } catch (error) {
+    console.error('Error adding task:', error);
+    return { 
+      success: false, 
+      message: error.response?.data?.message || 'Failed to add task' 
+    };
+  }
 };
 
 export const getTasksByProject = async (projectId) => {
@@ -138,12 +143,16 @@ export const getTasks = async (projectId) => {
 
 
 export const deleteTask = async (taskId) => {
-  const response = await axios.delete(
-    `${API_URL}${API_ENDPOINTS.DELETE_TASK}/${taskId}`,
-    {
-      headers: getAuthHeaders(),
-    }
-  );
-  return response.data;
+  try {
+    const response = await apiClient.delete(
+      `${API_ENDPOINTS.DELETE_TASK}/${taskId}`
+    );
+    return { success: true, data: response.data };
+  } catch (error) {
+    console.error('Error deleting task:', error);
+    return { 
+      success: false, 
+      message: error.response?.data?.message || 'Failed to delete task' 
+    };
+  }
 };
-

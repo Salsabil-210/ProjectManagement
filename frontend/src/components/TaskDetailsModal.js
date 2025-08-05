@@ -4,7 +4,7 @@ import { updateTask } from '../services/projectApi';
 const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) => {
   const [taskData, setTaskData] = useState({
     name: '',
-    status: 'Inprogress',
+    status: 'Opened',
     description: '',
     start_date: '',
     end_date: '',
@@ -14,15 +14,14 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
   const [error, setError] = useState(null);
   const [hasChanges, setHasChanges] = useState(false);
 
-  // Initialize task data when task prop changes
   useEffect(() => {
     if (task) {
       const initialData = {
         name: task.name || '',
-        status: task.status || 'Inprogress',
+        status: task.status || 'Opened',
         description: task.description || '',
-        start_date: task.start_date || '',
-        end_date: task.end_date || '',
+        start_date: task.start_date ? formatDateToYYYYMMDD(task.start_date) : '',
+        end_date: task.end_date ? formatDateToYYYYMMDD(task.end_date) : '',
         user_id: task.user_id || ''
       };
       setTaskData(initialData);
@@ -31,25 +30,22 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
     }
   }, [task]);
 
-  // Format date for display (assuming backend expects YYYY-MM-DD format)
-  const formatDateForInput = (dateString) => {
+  const formatDateToYYYYMMDD = (dateString) => {
     if (!dateString) return '';
-    // Handle different date formats
-    if (dateString.includes('.')) {
-      const [day, month, year] = dateString.split('.');
-      return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+    try {
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) {
+        return '';
+      }
+      return date.toISOString().split('T')[0];
+    } catch (e) {
+      console.error("Error formatting date to YYYY-MM-DD:", e);
+      return '';
     }
-    return dateString;
   };
 
-  // Format date for backend (convert from YYYY-MM-DD to DD.MM.YYYY if needed)
   const formatDateForBackend = (dateString) => {
-    if (!dateString) return '';
-    if (dateString.includes('-')) {
-      const [year, month, day] = dateString.split('-');
-      return `${day}.${month}.${year}`;
-    }
-    return dateString;
+    return formatDateToYYYYMMDD(dateString);
   };
 
   const handleSubmit = async (e) => {
@@ -64,24 +60,30 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
     setError(null);
 
     try {
-      // Prepare data for backend - only include changed fields
       const updatedFields = {};
       
-      if (taskData.name !== task.name) updatedFields.name = taskData.name;
+      const trimmedName = taskData.name.trim();
+      const trimmedDescription = taskData.description.trim();
+
+      if (trimmedName !== task.name) updatedFields.name = trimmedName;
       if (taskData.status !== task.status) updatedFields.status = taskData.status;
-      if (taskData.description !== task.description) updatedFields.description = taskData.description;
-      if (taskData.start_date !== task.start_date) {
+      if (trimmedDescription !== task.description) updatedFields.description = trimmedDescription;
+      
+      const currentStartDateFormatted = formatDateToYYYYMMDD(task.start_date);
+      const currentEndDateFormatted = formatDateToYYYYMMDD(task.end_date);
+
+      if (taskData.start_date !== currentStartDateFormatted) {
         updatedFields.start_date = formatDateForBackend(taskData.start_date);
       }
-      if (taskData.end_date !== task.end_date) {
+      if (taskData.end_date !== currentEndDateFormatted) {
         updatedFields.end_date = formatDateForBackend(taskData.end_date);
       }
+
       if (taskData.user_id !== task.user_id) updatedFields.user_id = taskData.user_id;
 
-      // Set is_completed based on status
-      if (taskData.status === 'Completed') {
+      if (taskData.status === 'Closed') {
         updatedFields.is_completed = true;
-      } else if (taskData.status === 'Not Started' || taskData.status === 'Inprogress') {
+      } else if (taskData.status === 'Opened' || taskData.status === 'InProgress') {
         updatedFields.is_completed = false;
       }
 
@@ -90,8 +92,8 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
       const response = await updateTask(task.id, updatedFields);
       
       if (response.success) {
-        onUpdate(); // Refresh the task list
-        onClose(); // Close the modal
+        onUpdate();
+        onClose();
       } else {
         setError(response.message || 'Failed to update task');
       }
@@ -106,15 +108,23 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setTaskData(prev => {
+      let newValue = value;
+      if (name === 'name' || name === 'description') {
+        newValue = value.trim();
+      }
+
       const newData = {
         ...prev,
-        [name]: value
+        [name]: newValue
       };
       
-      // Check if there are any changes from original task
       const hasChanged = Object.keys(newData).some(key => {
         if (key === 'start_date' || key === 'end_date') {
-          return formatDateForBackend(newData[key]) !== task[key];
+          const originalFormattedDate = formatDateToYYYYMMDD(task[key]);
+          return newData[key] !== originalFormattedDate;
+        }
+        if (key === 'name' || key === 'description') {
+          return newData[key] !== (task[key] || '').trim();
         }
         return newData[key] !== task[key];
       });
@@ -134,7 +144,6 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
 
   if (!show || !task) return null;
 
-  // Get user name for display
   const assignedUser = users?.find(user => user.id === taskData.user_id);
 
   return (
@@ -161,14 +170,13 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
                 />
               </div>
               
-              {/* Task Summary Display */}
               <div style={styles.summaryDisplay}>
                 <h4 style={styles.summaryTitle}>Current Assignment:</h4>
                 <p style={styles.summaryText}>
                   <strong>Assigned to:</strong> {assignedUser ? `${assignedUser.name} (${assignedUser.id})` : 'Unassigned'}<br/>
                   <strong>Status:</strong> <span style={getStatusStyle(taskData.status)}>{taskData.status}</span><br/>
                   <strong>Duration:</strong> {taskData.start_date && taskData.end_date ? 
-                    `${formatDateForInput(taskData.start_date)} to ${formatDateForInput(taskData.end_date)}` : 
+                    `${formatDateToYYYYMMDD(taskData.start_date)} to ${formatDateToYYYYMMDD(taskData.end_date)}` : 
                     'Not specified'}
                 </p>
               </div>
@@ -193,7 +201,7 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
                   type="date"
                   name="start_date"
                   style={styles.dateInput}
-                  value={formatDateForInput(taskData.start_date)}
+                  value={taskData.start_date}
                   onChange={handleInputChange}
                 />
               </div>
@@ -203,7 +211,7 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
                   type="date"
                   name="end_date"
                   style={styles.dateInput}
-                  value={formatDateForInput(taskData.end_date)}
+                  value={taskData.end_date}
                   onChange={handleInputChange}
                 />
               </div>
@@ -216,9 +224,9 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
                   onChange={handleInputChange}
                   required
                 >
-                  <option value="Not Started">Not Started</option>
-                  <option value="Inprogress">In Progress</option>
-                  <option value="Completed">Completed</option>
+                  <option value="Opened">Opened</option>
+                  <option value="InProgress">In Progress</option>
+                  <option value="Closed">Closed</option>
                 </select>
               </div>
               <div style={styles.detailItem}>
@@ -270,7 +278,6 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
   );
 };
 
-// Helper function for status styling
 const getStatusStyle = (status) => {
   const baseStyle = {
     padding: '2px 8px',
@@ -280,11 +287,11 @@ const getStatusStyle = (status) => {
   };
 
   switch (status) {
-    case 'Completed':
+    case 'Closed':
       return { ...baseStyle, backgroundColor: '#4CAF50', color: 'white' };
-    case 'Inprogress':
+    case 'InProgress':
       return { ...baseStyle, backgroundColor: '#FF9800', color: 'white' };
-    case 'Not Started':
+    case 'Opened':
       return { ...baseStyle, backgroundColor: '#757575', color: 'white' };
     default:
       return baseStyle;
@@ -469,7 +476,7 @@ const styles = {
   formContent: {
     flex: 1,
     overflowY: 'auto',
-    maxHeight: 'calc(90vh - 140px)' // Subtract header and button area height
+    maxHeight: 'calc(90vh - 140px)'
   },
   divider: {
     height: '1px',

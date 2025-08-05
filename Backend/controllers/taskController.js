@@ -192,6 +192,7 @@ exports.updateTask = async (req, res) => {
         });
     }
 };
+
 exports.deleteTask = async (req,res) =>{
     try{
         const {id} = req.params;

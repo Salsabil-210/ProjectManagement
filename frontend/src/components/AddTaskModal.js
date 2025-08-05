@@ -31,7 +31,13 @@ const AddTaskModal = ({ show, onClose, onTaskAdded, projectId, users }) => {
       if (result.success) {
         onTaskAdded(result.data);
         onClose();
+      } else {
+        // Show error message to user
+        alert(result.message || 'Failed to add task');
       }
+    } catch (error) {
+      console.error('Submission error:', error);
+      alert('An unexpected error occurred');
     } finally {
       setLoading(false);
     }

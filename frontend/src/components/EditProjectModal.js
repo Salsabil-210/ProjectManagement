@@ -1,4 +1,9 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import {
+  addUserToProject,
+  removeUserFromProject,
+  getUsers
+} from '../services/projectApi';
 
 const EditProjectModal = ({ 
   editProjectForm, 
@@ -7,16 +12,69 @@ const EditProjectModal = ({
   onClose, 
   loading, 
   error,
-  users = [], // All available users
-  onAddUser, 
-  onDeleteUser,
-  selectedUser, 
-  onUserSelect 
+  projectId
 }) => {
+  const [allUsers, setAllUsers] = useState([]);
+  const [selectedUser, setSelectedUser] = useState('');
+  const [userManagementLoading, setUserManagementLoading] = useState(false);
+  const [userError, setUserError] = useState(null);
+
+  // Load all available users
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const users = await getUsers();
+        setAllUsers(users);
+      } catch (err) {
+        console.error('Failed to fetch users:', err);
+      }
+    };
+    
+    fetchUsers();
+  }, []);
+
   // Filter out users already in the project
-  const availableUsers = users.filter(user => 
+  const availableUsers = allUsers.filter(user => 
     !editProjectForm.users?.some(projectUser => projectUser.id === user.id)
   );
+
+  const handleAddUser = async () => {
+    if (!selectedUser || !projectId) return;
+    
+    try {
+      setUserManagementLoading(true);
+      setUserError(null);
+      
+      // Call API to add user
+      await addUserToProject(projectId, selectedUser);
+      
+      // Refresh the user list by calling parent component's data refresh
+      // This assumes parent will refetch project data after this action
+      setSelectedUser('');
+    } catch (err) {
+      setUserError(err.message || 'Failed to add user to project');
+    } finally {
+      setUserManagementLoading(false);
+    }
+  };
+
+  const handleDeleteUser = async (userId) => {
+    if (!projectId) return;
+    
+    try {
+      setUserManagementLoading(true);
+      setUserError(null);
+      
+      // Call API to remove user
+      await removeUserFromProject(projectId, userId);
+      
+      // Refresh the user list by calling parent component's data refresh
+    } catch (err) {
+      setUserError(err.message || 'Failed to remove user from project');
+    } finally {
+      setUserManagementLoading(false);
+    }
+  };
 
   return (
     <div style={styles.modalOverlay}>
@@ -34,6 +92,7 @@ const EditProjectModal = ({
               onChange={onInputChange}
               style={styles.input}
               required
+              disabled={loading}
             />
             <textarea
               name="description"
@@ -42,6 +101,7 @@ const EditProjectModal = ({
               onChange={onInputChange}
               style={{ ...styles.input, minHeight: 60 }}
               required
+              disabled={loading}
             />
             <div style={styles.dateRow}>
               <div style={styles.dateInputContainer}>
@@ -53,6 +113,7 @@ const EditProjectModal = ({
                   onChange={onInputChange}
                   style={styles.input}
                   required
+                  disabled={loading}
                 />
               </div>
               <div style={styles.dateInputContainer}>
@@ -64,6 +125,7 @@ const EditProjectModal = ({
                   onChange={onInputChange}
                   style={styles.input}
                   required
+                  disabled={loading}
                 />
               </div>
             </div>
@@ -72,13 +134,19 @@ const EditProjectModal = ({
           {/* User Management Section */}
           <div style={styles.section}>
             <h4 style={styles.sectionTitle}>TEAM MEMBERS</h4>
+            
+            {(userError || error) && (
+              <div style={styles.error}>{userError || error}</div>
+            )}
+            
             <div style={styles.userManagement}>
               {availableUsers.length > 0 ? (
                 <div style={styles.addUserContainer}>
                   <select 
                     value={selectedUser || ''} 
-                    onChange={onUserSelect}
+                    onChange={(e) => setSelectedUser(e.target.value)}
                     style={styles.select}
+                    disabled={userManagementLoading || loading}
                   >
                     <option value="">Select a user to add...</option>
                     {availableUsers.map(user => (
@@ -89,11 +157,11 @@ const EditProjectModal = ({
                   </select>
                   <button 
                     type="button" 
-                    onClick={onAddUser}
+                    onClick={handleAddUser}
                     style={styles.addButton}
-                    disabled={!selectedUser}
+                    disabled={!selectedUser || userManagementLoading || loading}
                   >
-                    Add User
+                    {userManagementLoading ? 'Adding...' : 'Add User'}
                   </button>
                 </div>
               ) : (
@@ -120,11 +188,12 @@ const EditProjectModal = ({
                           <td style={styles.td}>
                             <button 
                               type="button" 
-                              onClick={() => onDeleteUser(user.id)}
+                              onClick={() => handleDeleteUser(user.id)}
                               style={styles.deleteBtn}
                               title="Remove user from project"
+                              disabled={userManagementLoading || loading}
                             >
-                              Remove
+                              {userManagementLoading ? 'Removing...' : 'Remove'}
                             </button>
                           </td>
                         </tr>
@@ -138,12 +207,20 @@ const EditProjectModal = ({
             </div>
           </div>
 
-          {error && <div style={styles.error}>{error}</div>}
           <div style={styles.modalButtons}>
-            <button type="button" style={styles.cancelBtn} onClick={onClose} disabled={loading}>
+            <button 
+              type="button" 
+              style={styles.cancelBtn} 
+              onClick={onClose} 
+              disabled={loading || userManagementLoading}
+            >
               Cancel
             </button>
-            <button type="submit" style={styles.submitBtn} disabled={loading}>
+            <button 
+              type="submit" 
+              style={styles.submitBtn} 
+              disabled={loading || userManagementLoading}
+            >
               {loading ? 'Saving...' : 'Save Changes'}
             </button>
           </div>

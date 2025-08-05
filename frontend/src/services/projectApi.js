@@ -208,7 +208,7 @@ export const getTasks = async () => {
 };
 
 export const updateTask = async (taskId, taskData) => {
-  const response = await apiClient.put(`${API_ENDPOINTS.UPDATE_TASK}`, taskData);
+  const response = await apiClient.put(`${API_ENDPOINTS.UPDATE_TASK}/${taskId}`,taskData);
   return response.data;
 };
 
