@@ -28,6 +28,6 @@ export const API_ENDPOINTS = {
   GET_TASKS: "/tasks/gettasks",
   GET_TASKS_BY_PROJECT: "/tasks/gettasksbyproject",
   UPDATE_TASK: "tasks/updatetask",
-  DELETE_TASK: "/tasks/deletetasks",
+  DELETE_TASK: "/tasks/deletetask",
 
 };
