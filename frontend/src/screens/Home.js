@@ -4,6 +4,7 @@ import { logoutUser, addUser, getAllUsers, deleteUser, updateUser } from '../ser
 import { getProjects, addProject, updateProject, deleteProject } from '../services/projectApi';
 import EditUserModal from '../components/EditUserModal';
 import EditProjectModal from '../components/EditProjectModal';
+import AddProject from '../components/AddProject';
 
 const Home = ({ onLogout }) => {
   const navigate = useNavigate();
@@ -462,72 +463,16 @@ const Home = ({ onLogout }) => {
             {projects.length === 0 && !loading && (
               <div style={styles.noUsers}>No projects found. Add your first project!</div>
             )}
-            {showProjectModal && (
-              <div style={styles.modalOverlay}>
-                <div style={styles.modal}>
-                  <h3 style={styles.modalTitle}>Create Project</h3>
-                  <form onSubmit={handleAddProject}>
-                    <input
-                      type="text"
-                      name="name"
-                      placeholder="Project Name"
-                      value={projectForm.name}
-                      onChange={handleProjectInputChange}
-                      style={styles.input}
-                      required
-                    />
-                    <textarea
-                      name="description"
-                      placeholder="Description"
-                      value={projectForm.description}
-                      onChange={handleProjectInputChange}
-                      style={{ ...styles.input, minHeight: 60 }}
-                      required
-                    />
-                    <input
-                      type="date"
-                      name="start_date"
-                      placeholder="Start Date"
-                      value={projectForm.start_date}
-                      onChange={handleProjectInputChange}
-                      style={styles.input}
-                      required
-                    />
-                    <input
-                      type="date"
-                      name="end_date"
-                      placeholder="End Date"
-                      value={projectForm.end_date}
-                      onChange={handleProjectInputChange}
-                      style={styles.input}
-                      required
-                    />
-                    <select
-                      multiple
-                      name="user_ids"
-                      value={projectForm.user_ids}
-                      onChange={handleProjectInputChange}
-                      style={styles.input}
-                    >
-                      {users.map(user => (
-                        <option key={user.id} value={user.id}>
-                          {user.name}
-                        </option>
-                      ))}
-                    </select>
-                    {projectError && <div style={styles.error}>{projectError}</div>}
-                    <div style={styles.modalButtons}>
-                      <button type="submit" style={styles.submitBtn} disabled={projectLoading}>
-                        {projectLoading ? 'Adding...' : 'Add Project'}
-                      </button>
-                      <button type="button" style={styles.cancelBtn} onClick={() => setShowProjectModal(false)}>
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              </div>
-            )}
+            <AddProject
+              showProjectModal={showProjectModal}
+              setShowProjectModal={setShowProjectModal}
+              projectForm={projectForm}
+              handleProjectInputChange={handleProjectInputChange}
+              handleAddProject={handleAddProject}
+              projectLoading={projectLoading}
+              projectError={projectError}
+              users={users}
+            />
             {editProjectModal && (
               <EditProjectModal
                 editProjectForm={editProjectForm}

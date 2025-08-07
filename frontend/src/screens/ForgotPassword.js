@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { forgotPassword, verifyResetCode, setNewPassword } from '../services/authApi';
+import { forgotPassword, verifyResetCode, setNewPassword as apiSetNewPassword } from '../services/authApi';
 
 const ForgotPassword = () => {
   const navigate = useNavigate();
@@ -90,7 +90,7 @@ const ForgotPassword = () => {
     setLoading(true);
 
     try {
-      const response = await setNewPassword({ email, code, newPassword });
+      const response = await apiSetNewPassword({ email, code, newPassword });
       console.log('Set new password response:', response);
       
       if (response && response.success) {
@@ -468,4 +468,4 @@ const styles = {
   },
 };
 
-export default ForgotPassword; 
+export default ForgotPassword;

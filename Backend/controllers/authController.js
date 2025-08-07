@@ -307,9 +307,8 @@ exports.updateUsers = async (req, res) => {
         message: "Server error during updating user",
       });
     }
-  };
+};
   
-
 exports.addUser = async (req, res) => {
     try {
 
@@ -626,9 +625,7 @@ exports.setNewPassword = async (req, res) => {
     try {
         const { email, code, newPassword } = req.body;
 
-
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!email || !emailRegex.test(email)) {
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             return res.status(400).json({ 
                 success: false,
                 message: "Please provide a valid email address" 
@@ -642,13 +639,15 @@ exports.setNewPassword = async (req, res) => {
             });
         }
 
-        if (!newPassword || !strictPasswordRegex.test(newPassword)) {
+        // Check password requirements
+        if (!newPassword || !/^(?=.*[A-Za-z])[A-Za-z\d\W]{6,20}$/.test(newPassword)) {
             return res.status(400).json({
                 success: false,
                 message: "Password must be 6-20 characters, contain at least one letter, and not be only digits or symbols."
             });
         }
 
+        // Check if user exists with this email and reset code
         const userResult = await db.query(
             'SELECT id, email, reset_password_code, reset_password_code_expires FROM users WHERE email = $1',
             [email]
@@ -663,32 +662,27 @@ exports.setNewPassword = async (req, res) => {
 
         const user = userResult.rows[0];
 
-        if (!user.reset_password_code || !user.reset_password_code_expires) {
-            return res.status(400).json({ 
-                success: false,
-                message: "No reset code found. Please request a new one." 
-            });
-        }
-
-        if (new Date() > new Date(user.reset_password_code_expires)) {
-            await db.query(
-                'UPDATE users SET reset_password_code = NULL, reset_password_code_expires = NULL WHERE id = $1',
-                [user.id]
-            );
-            
-            return res.status(400).json({ 
-                success: false,
-                message: "Reset code has expired. Please request a new one." 
-            });
-        }
-
-        if (user.reset_password_code !== code) {
+        // Check if reset code exists and matches
+        if (!user.reset_password_code || user.reset_password_code !== code) {
             return res.status(400).json({ 
                 success: false,
                 message: "Invalid reset code. Please check and try again." 
             });
         }
 
+        // Check if code is expired
+        if (new Date() > new Date(user.reset_password_code_expires)) {
+            await db.query(
+                'UPDATE users SET reset_password_code = NULL, reset_password_code_expires = NULL WHERE id = $1',
+                [user.id]
+            );
+            return res.status(400).json({ 
+                success: false,
+                message: "Reset code has expired. Please request a new one." 
+            });
+        }
+
+        // Hash new password and update user
         const hashedPassword = await bcrypt.hash(newPassword, 12);
         
         await db.query(
@@ -696,7 +690,6 @@ exports.setNewPassword = async (req, res) => {
             [hashedPassword, user.id]
         );
 
-      
         logger.info(`Password reset successfully for email: ${email}`);
 
         res.status(200).json({ 

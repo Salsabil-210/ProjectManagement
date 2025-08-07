@@ -52,10 +52,10 @@ exports.addTask = async (req, res) => {
 
           const isProjectMember = await isUserInproject(user_id, project_id);
 
-        if(! isProjectMember){
-            return res.staus(403).json({
-                sucess:false,
-                message :`this user is not a member of the project`
+        if(!isProjectMember){
+            return res.status(403).json({
+                success: false,
+                message: `This user is not a member of the project`
             });
         }
 

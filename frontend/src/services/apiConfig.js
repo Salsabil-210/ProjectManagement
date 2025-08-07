@@ -8,6 +8,7 @@ export const API_ENDPOINTS = {
   FORGOT_PASSWORD: "/auth/forgot-password",
   VERIFY_RESET_CODE: "/auth/verify-reset-code",
   RESET_PASSWORD: "/auth/reset-password",
+  SET_NEW_PASSWORD:"/auth/set-new-password",
   
   ADD_USER: "/auth/addUser",
   GET_ALL_USERS: "/auth/all",

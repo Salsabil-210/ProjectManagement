@@ -218,7 +218,23 @@ exports.deleteProject = async (req, res) => {
 
 exports.adduserproject = async (req, res) => {
     try {
-        const { user_id, id } = req.params; 
+        const { id } = req.params;
+        const { user_ids } = req.body;
+
+        
+        if (!user_ids || !Array.isArray(user_ids)) {
+            return res.status(400).json({
+                success: false,
+                message: 'user_ids array is required'
+            });
+        }
+
+        if (user_ids.length === 0) {
+            return res.status(400).json({
+                success: false,
+                message: 'At least one user_id is required'
+            });
+        }
 
         if (!(await isProjectExisting(id))) {
             return res.status(404).json({
@@ -227,37 +243,48 @@ exports.adduserproject = async (req, res) => {
             });
         }
 
-        if (!(await isUserExisting(user_id))) {
+        if (!(await isUsersExisting(user_ids))) {
             return res.status(404).json({
                 success: false,
-                message: 'User not found!'
+                message: 'One or more users not found'
             });
         }
 
-        const exists = await db.query(
-            'SELECT * FROM project_users WHERE project_id = $1 AND user_id = $2',
-            [id, user_id]
+        const existingUsers = await db.query(
+            'SELECT user_id FROM project_users WHERE project_id = $1 AND user_id = ANY($2::int[])',
+            [id, user_ids]
         );
-        if (exists.rows.length > 0) {
+
+        const existingUserIds = existingUsers.rows.map(row => row.user_id);
+        const newUserIds = user_ids.filter(id => !existingUserIds.includes(id));
+
+        if (newUserIds.length === 0) {
             return res.status(400).json({
                 success: false,
-                message: 'User is already a member of this project.'
+                message: 'This user is already a member of this project'
             });
         }
 
-        await db.query(
-            'INSERT INTO project_users (project_id, user_id) VALUES ($1, $2)',
-            [id, user_id]
-        );
+        for (const userId of newUserIds) {
+            await db.query(
+                'INSERT INTO project_users (project_id, user_id) VALUES ($1, $2)',
+                [id, userId]
+            );
+        }
 
         return res.status(200).json({
             success: true,
-            message: 'User added to project successfully'
+            message: 'Users added to project successfully',
+            data: {
+                added_count: newUserIds.length,
+                existing_count: existingUserIds.length
+            }
         });
     } catch (error) {
+        console.error('Error adding users to project:', error);
         return res.status(500).json({
             success: false,
-            message: 'Server error while adding user to project'
+            message: 'Server error while adding users to project'
         });
     }
 };

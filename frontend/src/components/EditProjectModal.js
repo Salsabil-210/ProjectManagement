@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   addUserToProject,
-  removeUserFromProject,
-  getUsers
+  removeUserFromProject
 } from '../services/projectApi';
 
 const EditProjectModal = ({ 
@@ -12,51 +11,11 @@ const EditProjectModal = ({
   onClose, 
   loading, 
   error,
-  projectId
+  projectId,
+  refreshProjectData
 }) => {
-  const [allUsers, setAllUsers] = useState([]);
-  const [selectedUser, setSelectedUser] = useState('');
   const [userManagementLoading, setUserManagementLoading] = useState(false);
   const [userError, setUserError] = useState(null);
-
-  // Load all available users
-  useEffect(() => {
-    const fetchUsers = async () => {
-      try {
-        const users = await getUsers();
-        setAllUsers(users);
-      } catch (err) {
-        console.error('Failed to fetch users:', err);
-      }
-    };
-    
-    fetchUsers();
-  }, []);
-
-  // Filter out users already in the project
-  const availableUsers = allUsers.filter(user => 
-    !editProjectForm.users?.some(projectUser => projectUser.id === user.id)
-  );
-
-  const handleAddUser = async () => {
-    if (!selectedUser || !projectId) return;
-    
-    try {
-      setUserManagementLoading(true);
-      setUserError(null);
-      
-      // Call API to add user
-      await addUserToProject(projectId, selectedUser);
-      
-      // Refresh the user list by calling parent component's data refresh
-      // This assumes parent will refetch project data after this action
-      setSelectedUser('');
-    } catch (err) {
-      setUserError(err.message || 'Failed to add user to project');
-    } finally {
-      setUserManagementLoading(false);
-    }
-  };
 
   const handleDeleteUser = async (userId) => {
     if (!projectId) return;
@@ -65,12 +24,13 @@ const EditProjectModal = ({
       setUserManagementLoading(true);
       setUserError(null);
       
-      // Call API to remove user
       await removeUserFromProject(projectId, userId);
       
-      // Refresh the user list by calling parent component's data refresh
+      if (refreshProjectData) {
+        await refreshProjectData();
+      }
     } catch (err) {
-      setUserError(err.message || 'Failed to remove user from project');
+      setUserError(err.response?.data?.message || err.message || 'Failed to remove user from project');
     } finally {
       setUserManagementLoading(false);
     }
@@ -131,7 +91,7 @@ const EditProjectModal = ({
             </div>
           </div>
 
-          {/* User Management Section */}
+          {/* User Management Section - Simplified */}
           <div style={styles.section}>
             <h4 style={styles.sectionTitle}>TEAM MEMBERS</h4>
             
@@ -139,71 +99,40 @@ const EditProjectModal = ({
               <div style={styles.error}>{userError || error}</div>
             )}
             
-            <div style={styles.userManagement}>
-              {availableUsers.length > 0 ? (
-                <div style={styles.addUserContainer}>
-                  <select 
-                    value={selectedUser || ''} 
-                    onChange={(e) => setSelectedUser(e.target.value)}
-                    style={styles.select}
-                    disabled={userManagementLoading || loading}
-                  >
-                    <option value="">Select a user to add...</option>
-                    {availableUsers.map(user => (
-                      <option key={user.id} value={user.id}>
-                        {user.name} ({user.email || user.role})
-                      </option>
-                    ))}
-                  </select>
-                  <button 
-                    type="button" 
-                    onClick={handleAddUser}
-                    style={styles.addButton}
-                    disabled={!selectedUser || userManagementLoading || loading}
-                  >
-                    {userManagementLoading ? 'Adding...' : 'Add User'}
-                  </button>
-                </div>
-              ) : (
-                <p style={styles.infoText}>All available users are already in this project</p>
-              )}
-              
-              <div style={styles.userList}>
-                {editProjectForm.users?.length > 0 ? (
-                  <table style={styles.table}>
-                    <thead>
-                      <tr>
-                        <th style={styles.th}>Name</th>
-                        <th style={styles.th}>Email</th>
-                        <th style={styles.th}>Role</th>
-                        <th style={styles.th}>Actions</th>
+            <div style={styles.userList}>
+              {editProjectForm.users?.length > 0 ? (
+                <table style={styles.table}>
+                  <thead>
+                    <tr>
+                      <th style={styles.th}>Name</th>
+                      <th style={styles.th}>Email</th>
+                      <th style={styles.th}>Role</th>
+                      <th style={styles.th}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {editProjectForm.users.map(user => (
+                      <tr key={user.id}>
+                        <td style={styles.td}>{user.name}</td>
+                        <td style={styles.td}>{user.email || '-'}</td>
+                        <td style={styles.td}>{user.role || '-'}</td>
+                        <td style={styles.td}>
+                          <button 
+                            type="button" 
+                            onClick={() => handleDeleteUser(user.id)}
+                            style={styles.deleteBtn}
+                            disabled={userManagementLoading || loading}
+                          >
+                            {userManagementLoading ? 'Removing...' : 'Remove'}
+                          </button>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {editProjectForm.users.map(user => (
-                        <tr key={user.id}>
-                          <td style={styles.td}>{user.name}</td>
-                          <td style={styles.td}>{user.email || '-'}</td>
-                          <td style={styles.td}>{user.role || '-'}</td>
-                          <td style={styles.td}>
-                            <button 
-                              type="button" 
-                              onClick={() => handleDeleteUser(user.id)}
-                              style={styles.deleteBtn}
-                              title="Remove user from project"
-                              disabled={userManagementLoading || loading}
-                            >
-                              {userManagementLoading ? 'Removing...' : 'Remove'}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                ) : (
-                  <p style={styles.noUsers}>No users assigned to this project</p>
-                )}
-              </div>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p style={styles.noUsers}>No users assigned to this project</p>
+              )}
             </div>
           </div>
 
@@ -229,6 +158,7 @@ const EditProjectModal = ({
     </div>
   );
 };
+
 
 const styles = {
   modalOverlay: {

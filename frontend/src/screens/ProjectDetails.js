@@ -77,35 +77,35 @@ const ProjectDetails = ({ user }) => {
     setShowTaskDetailsModal(true);
   };
 
- const handleDeleteTask = async (taskId) => {
-  if (!window.confirm('Are you sure you want to delete this task?')) {
-    return;
-  }
-
-  try {
-    setLoading(true);
-    const response = await deleteTask(taskId);
-    
-    if (response.success) {
-      toast.success('Task deleted successfully!');
-      const updatedTasks = tasks.filter(task => task.id !== taskId);
-      setTasks(updatedTasks);
-    } else {
-      toast.error(response.message || 'Failed to delete task');
+  const handleDeleteTask = async (taskId) => {
+    if (!window.confirm('Are you sure you want to delete this task?')) {
+      return;
     }
-  } catch (error) {
-    console.error('Error deleting task:', error);
-    console.error('Full error response:', error.response); 
-    
-    const errorMessage = error.response?.data?.message 
-      || error.message 
-      || 'An unexpected error occurred';
+  
+    try {
+      setTasks(prevTasks => prevTasks.filter(task => task.id !== taskId));
       
-    toast.error(errorMessage);
-  } finally {
-    setLoading(false);
-  }
-};
+      const response = await deleteTask(taskId);
+      
+      if (response.success) {
+        toast.success('Task deleted successfully!');
+        setTasks(prevTasks => prevTasks.filter(task => task.id !== taskId));
+      } else {
+        toast.error(response.message || 'Failed to delete task');
+        const originalTasks = await getprojectTasks(projectId);
+        setTasks(originalTasks.data.tasks || []);
+      }
+    } catch (error) {
+      console.error('Error deleting task:', error);
+      const errorMessage = error.response?.data?.message 
+        || error.message 
+        || 'An unexpected error occurred';
+      toast.error(errorMessage);
+      
+      const originalTasks = await getprojectTasks(projectId);
+      setTasks(originalTasks.data.tasks || []);
+    }
+  };
 
   if (loading) {
     return (

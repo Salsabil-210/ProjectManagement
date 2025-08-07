@@ -140,8 +140,6 @@ export const getprojectTasks = async (projectId) => {
 export const getProjectUsers = (projectId) => 
   makeRequest(() => apiClient.get(`${API_ENDPOINTS.GET_PROJECT_USERS}/${projectId}`));
 
-export const addUserToProject = (projectId, userId) => 
-  makeRequest(() => apiClient.post(`${API_ENDPOINTS.ADD_USER_TO_PROJECT}/${projectId}/${userId}`));
 
 export const removeUserFromProject = (projectId, userId) => 
   makeRequest(() => apiClient.delete(`${API_ENDPOINTS.REMOVE_USER_FROM_PROJECT}/${projectId}/${userId}`));
@@ -180,6 +178,23 @@ export const addProject = async (projectData) => {
     throw error;
   }
 };
+
+export const addUserToProject = async (projectId, userIds) => {
+  try {
+    const response = await apiClient.post(
+      `${API_ENDPOINTS.ADD_USER_TO_PROJECT}/${projectId}`,
+      { user_ids: Array.isArray(userIds) ? userIds : [userIds] }
+    );
+    return response.data;
+  } catch (error) {
+    throw {
+      message: error.response?.data?.message || 'Failed to add user to project',
+      status: error.response?.status,
+      error: error.response?.data
+    };
+  }
+};
+
 
 export const updateProject = async (projectId, projectData) => {
   try {
