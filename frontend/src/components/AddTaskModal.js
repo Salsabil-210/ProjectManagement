@@ -110,9 +110,9 @@ const AddTaskModal = ({ show, onClose, onTaskAdded, projectId, users }) => {
                 onChange={handleChange}
                 style={styles.select}
               >
-                <option value="Inprogress">Inprogress</option>
+                <option value="InProgress">InProgress</option>
                 <option value="Opened">Opened</option>
-                <option value="Completed">"Completed</option>
+                <option value="Closed">Closed</option>
               </select>
             </div>
             <div style={styles.infoItem}>

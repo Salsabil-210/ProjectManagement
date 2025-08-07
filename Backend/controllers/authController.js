@@ -639,7 +639,6 @@ exports.setNewPassword = async (req, res) => {
             });
         }
 
-        // Check password requirements
         if (!newPassword || !/^(?=.*[A-Za-z])[A-Za-z\d\W]{6,20}$/.test(newPassword)) {
             return res.status(400).json({
                 success: false,
@@ -647,7 +646,6 @@ exports.setNewPassword = async (req, res) => {
             });
         }
 
-        // Check if user exists with this email and reset code
         const userResult = await db.query(
             'SELECT id, email, reset_password_code, reset_password_code_expires FROM users WHERE email = $1',
             [email]
@@ -662,7 +660,6 @@ exports.setNewPassword = async (req, res) => {
 
         const user = userResult.rows[0];
 
-        // Check if reset code exists and matches
         if (!user.reset_password_code || user.reset_password_code !== code) {
             return res.status(400).json({ 
                 success: false,
@@ -670,7 +667,6 @@ exports.setNewPassword = async (req, res) => {
             });
         }
 
-        // Check if code is expired
         if (new Date() > new Date(user.reset_password_code_expires)) {
             await db.query(
                 'UPDATE users SET reset_password_code = NULL, reset_password_code_expires = NULL WHERE id = $1',
@@ -682,7 +678,6 @@ exports.setNewPassword = async (req, res) => {
             });
         }
 
-        // Hash new password and update user
         const hashedPassword = await bcrypt.hash(newPassword, 12);
         
         await db.query(

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   addUserToProject,
-  removeUserFromProject
+  removeUserFromProject,
+  getUsers
 } from '../services/projectApi';
 
 const EditProjectModal = ({ 
@@ -16,6 +17,52 @@ const EditProjectModal = ({
 }) => {
   const [userManagementLoading, setUserManagementLoading] = useState(false);
   const [userError, setUserError] = useState(null);
+  const [availableUsers, setAvailableUsers] = useState([]);
+  const [selectedUserId, setSelectedUserId] = useState('');
+  const [role, setRole] = useState('member');
+
+  useEffect(() => {
+    const fetchAvailableUsers = async () => {
+      try {
+        setUserManagementLoading(true);
+        const allUsers = await getUsers();
+        const assignedUserIds = editProjectForm.users?.map(user => user.id) || [];
+        const filteredUsers = allUsers.filter(user => !assignedUserIds.includes(user.id));
+        setAvailableUsers(filteredUsers);
+      } catch (err) {
+        setUserError(err.message || 'Failed to fetch available users');
+      } finally {
+        setUserManagementLoading(false);
+      }
+    };
+
+    if (projectId) {
+      fetchAvailableUsers();
+    }
+  }, [projectId, editProjectForm.users]);
+
+  const handleAddUser = async () => {
+    if (!projectId || !selectedUserId) return;
+    
+    try {
+      setUserManagementLoading(true);
+      setUserError(null);
+      
+      await addUserToProject(projectId, [selectedUserId], role);
+      
+      // Reset the form after successful addition
+      setSelectedUserId('');
+      setRole('member');
+      
+      if (refreshProjectData) {
+        await refreshProjectData();
+      }
+    } catch (err) {
+      setUserError(err.response?.data?.message || err.message || 'Failed to add user to project');
+    } finally {
+      setUserManagementLoading(false);
+    }
+  };
 
   const handleDeleteUser = async (userId) => {
     if (!projectId) return;
@@ -91,7 +138,7 @@ const EditProjectModal = ({
             </div>
           </div>
 
-          {/* User Management Section - Simplified */}
+          {/* User Management Section */}
           <div style={styles.section}>
             <h4 style={styles.sectionTitle}>TEAM MEMBERS</h4>
             
@@ -99,23 +146,50 @@ const EditProjectModal = ({
               <div style={styles.error}>{userError || error}</div>
             )}
             
-            <div style={styles.userList}>
-              {editProjectForm.users?.length > 0 ? (
-                <table style={styles.table}>
-                  <thead>
-                    <tr>
-                      <th style={styles.th}>Name</th>
-                      <th style={styles.th}>Email</th>
-                      <th style={styles.th}>Role</th>
-                      <th style={styles.th}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {editProjectForm.users.map(user => (
+            {/* Add User Form */}
+            <div style={styles.addUserSection}>
+              <h5 style={styles.subSectionTitle}>ADD USER</h5>
+              <div style={styles.addUserRow}>
+                <select
+                  value={selectedUserId}
+                  onChange={(e) => setSelectedUserId(e.target.value)}
+                  style={styles.userSelect}
+                  disabled={userManagementLoading || loading || availableUsers.length === 0}
+                >
+                  <option value="">Choose One ▼</option>
+                  {availableUsers.map(user => (
+                    <option key={user.id} value={user.id}>
+                      {user.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={handleAddUser}
+                  style={styles.addButton}
+                  disabled={userManagementLoading || loading || !selectedUserId}
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+            
+            {/* Current Users Table */}
+            <div style={styles.currentUsersSection}>
+              <table style={styles.userTable}>
+                <thead>
+                  <tr>
+                    <th style={styles.th}>ID</th>
+                    <th style={styles.th}>Name</th>
+                    <th style={styles.th}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {editProjectForm.users?.length > 0 ? (
+                    editProjectForm.users.map(user => (
                       <tr key={user.id}>
+                        <td style={styles.td}>{user.id}</td>
                         <td style={styles.td}>{user.name}</td>
-                        <td style={styles.td}>{user.email || '-'}</td>
-                        <td style={styles.td}>{user.role || '-'}</td>
                         <td style={styles.td}>
                           <button 
                             type="button" 
@@ -123,16 +197,18 @@ const EditProjectModal = ({
                             style={styles.deleteBtn}
                             disabled={userManagementLoading || loading}
                           >
-                            {userManagementLoading ? 'Removing...' : 'Remove'}
+                            Delete
                           </button>
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              ) : (
-                <p style={styles.noUsers}>No users assigned to this project</p>
-              )}
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="3" style={styles.noUsers}>No users assigned to this project</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
 
@@ -158,7 +234,6 @@ const EditProjectModal = ({
     </div>
   );
 };
-
 
 const styles = {
   modalOverlay: {
@@ -203,6 +278,13 @@ const styles = {
     borderBottom: '1px solid #4B3B5C',
     paddingBottom: '8px',
   },
+  subSectionTitle: {
+    marginTop: 0,
+    marginBottom: '15px',
+    fontSize: '14px',
+    fontWeight: '500',
+    color: '#B8B5C0',
+  },
   input: {
     width: '100%',
     padding: '12px',
@@ -227,35 +309,44 @@ const styles = {
     fontSize: '14px',
     color: '#B8B5C0',
   },
-  select: {
-    width: '100%',
-    padding: '12px',
+  addUserSection: {
+    marginBottom: '25px',
+  },
+  addUserRow: {
+    display: 'flex',
+    gap: '10px',
+    alignItems: 'center',
+    marginBottom: '15px',
+  },
+  userSelect: {
+    flex: 1,
+    padding: '10px',
     border: '1px solid #4B3B5C',
     borderRadius: '6px',
     background: '#1D1A27',
     color: '#fff',
     fontSize: '14px',
-    marginBottom: '15px',
-  },
-  addUserContainer: {
-    display: 'flex',
-    gap: '10px',
-    marginBottom: '20px',
   },
   addButton: {
     background: '#5E4B7A',
     color: '#fff',
     border: 'none',
     borderRadius: '6px',
-    padding: '0 20px',
+    padding: '10px 20px',
     cursor: 'pointer',
-    whiteSpace: 'nowrap',
-    flexShrink: 0,
+    fontSize: '14px',
+    ':hover': {
+      background: '#6d5a87',
+    },
+    ':disabled': {
+      background: '#4B3B5C',
+      cursor: 'not-allowed',
+    },
   },
-  userList: {
-    marginTop: '10px',
+  currentUsersSection: {
+    marginTop: '20px',
   },
-  table: {
+  userTable: {
     width: '100%',
     borderCollapse: 'collapse',
     marginBottom: '15px',
@@ -289,15 +380,7 @@ const styles = {
     color: '#aaa',
     fontStyle: 'italic',
     textAlign: 'center',
-    margin: '20px 0',
     padding: '15px',
-    background: 'rgba(75, 59, 92, 0.3)',
-    borderRadius: '6px',
-  },
-  infoText: {
-    color: '#B8B5C0',
-    margin: '10px 0',
-    fontSize: '14px',
   },
   modalButtons: {
     display: 'flex',
