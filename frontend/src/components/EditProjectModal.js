@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   addUserToProject,
   removeUserFromProject,
-  getUsers
+  getProjectUsers
 } from '../services/projectApi';
 
 const EditProjectModal = ({ 
@@ -15,72 +15,96 @@ const EditProjectModal = ({
   projectId,
   refreshProjectData
 }) => {
+  const actualProjectId = projectId || editProjectForm?.id;
   const [userManagementLoading, setUserManagementLoading] = useState(false);
   const [userError, setUserError] = useState(null);
-  const [availableUsers, setAvailableUsers] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState('');
-  const [role, setRole] = useState('member');
+  const [currentUsers, setCurrentUsers] = useState([]);
 
-  useEffect(() => {
-    const fetchAvailableUsers = async () => {
-      try {
-        setUserManagementLoading(true);
-        const allUsers = await getUsers();
-        const assignedUserIds = editProjectForm.users?.map(user => user.id) || [];
-        const filteredUsers = allUsers.filter(user => !assignedUserIds.includes(user.id));
-        setAvailableUsers(filteredUsers);
-      } catch (err) {
-        setUserError(err.message || 'Failed to fetch available users');
-      } finally {
-        setUserManagementLoading(false);
-      }
-    };
-
-    if (projectId) {
-      fetchAvailableUsers();
-    }
-  }, [projectId, editProjectForm.users]);
-
-  const handleAddUser = async () => {
-    if (!projectId || !selectedUserId) return;
+  // 🔥 FETCH PROJECT USERS (ONLY THIS API CALL)
+  const fetchProjectUsers = async () => {
+    if (!actualProjectId) return;
     
     try {
       setUserManagementLoading(true);
-      setUserError(null);
+      const response = await getProjectUsers(actualProjectId);
       
-      await addUserToProject(projectId, [selectedUserId], role);
+      // Handle multiple response formats
+      const users = response?.data?.users || response?.users || response?.data || [];
+      setCurrentUsers(users);
       
-      // Reset the form after successful addition
-      setSelectedUserId('');
-      setRole('member');
-      
-      if (refreshProjectData) {
-        await refreshProjectData();
-      }
+      console.log('Fetched project users:', users);
     } catch (err) {
-      setUserError(err.response?.data?.message || err.message || 'Failed to add user to project');
+      console.error('Failed to fetch users:', err);
+      setUserError(err.message);
     } finally {
       setUserManagementLoading(false);
     }
   };
 
-  const handleDeleteUser = async (userId) => {
-    if (!projectId) return;
-    
+  useEffect(() => {
+    fetchProjectUsers();
+  }, [actualProjectId]);
+
+  // ✅ ADD USER (NO getUsers, ONLY getProjectUsers)
+  const handleAddUser = async () => {
+    if (!actualProjectId || !selectedUserId) {
+      console.error('Missing project ID or user ID');
+      return;
+    }
+
     try {
       setUserManagementLoading(true);
-      setUserError(null);
       
-      await removeUserFromProject(projectId, userId);
+      // 1. Add user via API
+      console.log(`Adding user ${selectedUserId} to project ${actualProjectId}`);
+      await addUserToProject(actualProjectId, selectedUserId);
+
+      // 2. Fetch UPDATED project users
+      const updatedResponse = await getProjectUsers(actualProjectId);
+      const updatedUsers = updatedResponse?.data?.users || updatedResponse?.users || [];
       
-      if (refreshProjectData) {
-        await refreshProjectData();
-      }
+      // 3. Update UI
+      setCurrentUsers(updatedUsers);
+      setSelectedUserId('');
+      
+      console.log('User added successfully. Updated users:', updatedUsers);
     } catch (err) {
-      setUserError(err.response?.data?.message || err.message || 'Failed to remove user from project');
+      console.error('Failed to add user:', err);
+      setUserError(err.response?.data?.message || err.message);
     } finally {
       setUserManagementLoading(false);
     }
+  };
+
+  // ❌ DELETE USER
+  const handleDeleteUser = async (userId) => {
+    try {
+      setUserManagementLoading(true);
+      
+      // 1. Remove user via API
+      await removeUserFromProject(actualProjectId, userId);
+      
+      // 2. Fetch UPDATED project users
+      const updatedResponse = await getProjectUsers(actualProjectId);
+      const updatedUsers = updatedResponse?.data?.users || updatedResponse?.users || [];
+      
+      // 3. Update UI
+      setCurrentUsers(updatedUsers);
+      
+      console.log('User removed successfully. Updated users:', updatedUsers);
+    } catch (err) {
+      console.error('Failed to remove user:', err);
+      setUserError(err.message);
+    } finally {
+      setUserManagementLoading(false);
+    }
+  };
+
+  const formatDateForInput = (dateString) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toISOString().split('T')[0];
   };
 
   return (
@@ -116,7 +140,7 @@ const EditProjectModal = ({
                 <input
                   type="date"
                   name="start_date"
-                  value={editProjectForm.start_date}
+                  value={formatDateForInput(editProjectForm.start_date)}
                   onChange={onInputChange}
                   style={styles.input}
                   required
@@ -128,7 +152,7 @@ const EditProjectModal = ({
                 <input
                   type="date"
                   name="end_date"
-                  value={editProjectForm.end_date}
+                  value={formatDateForInput(editProjectForm.end_date)}
                   onChange={onInputChange}
                   style={styles.input}
                   required
@@ -154,14 +178,12 @@ const EditProjectModal = ({
                   value={selectedUserId}
                   onChange={(e) => setSelectedUserId(e.target.value)}
                   style={styles.userSelect}
-                  disabled={userManagementLoading || loading || availableUsers.length === 0}
+                  disabled={userManagementLoading || loading}
                 >
                   <option value="">Choose One ▼</option>
-                  {availableUsers.map(user => (
-                    <option key={user.id} value={user.id}>
-                      {user.name}
-                    </option>
-                  ))}
+                  {/* Replace with your user selection logic */}
+                  <option value="1">User 1 (ID: 1)</option>
+                  <option value="2">User 2 (ID: 2)</option>
                 </select>
                 <button
                   type="button"
@@ -185,8 +207,8 @@ const EditProjectModal = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {editProjectForm.users?.length > 0 ? (
-                    editProjectForm.users.map(user => (
+                  {currentUsers.length > 0 ? (
+                    currentUsers.map(user => (
                       <tr key={user.id}>
                         <td style={styles.td}>{user.id}</td>
                         <td style={styles.td}>{user.name}</td>
@@ -235,6 +257,7 @@ const EditProjectModal = ({
   );
 };
 
+// 🎨 YOUR ORIGINAL STYLES (UNTOUCHED)
 const styles = {
   modalOverlay: {
     position: 'fixed',

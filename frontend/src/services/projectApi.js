@@ -137,13 +137,30 @@ export const getprojectTasks = async (projectId) => {
   }
 };
 
-export const getProjectUsers = (projectId) => 
-  makeRequest(() => apiClient.get(`${API_ENDPOINTS.GET_PROJECT_USERS}/${projectId}`));
+export const getProjectUsers = async (projectId) => {
+  try {
+    console.log('Fetching project users for ID:', projectId);
+    const response = await apiClient.get(`${API_ENDPOINTS.GET_PROJECT_USERS}/${projectId}`);
+    console.log('Raw getProjectUsers response:', response.data);
+    
+    return response.data;
+  } catch (error) {
+    console.error('Error in getProjectUsers:', error);
+    throw error;
+  }
+};
 
-
-export const removeUserFromProject = (projectId, userId) => 
-  makeRequest(() => apiClient.delete(`${API_ENDPOINTS.REMOVE_USER_FROM_PROJECT}/${projectId}/${userId}`));
-
+export const removeUserFromProject = async (projectId, userId) => {
+  try {
+    console.log(`Removing user ${userId} from project ${projectId}`);
+    const response = await apiClient.delete(`${API_ENDPOINTS.REMOVE_USER_FROM_PROJECT}/${projectId}`);
+    console.log('Remove user response:', response.data);
+    return response.dat
+  } catch (error) {
+    console.error('Error removing user from project:', error);
+    throw error;
+  }
+};
 
 export const getProjectDetails = async (projectId) => {
   try {
@@ -179,22 +196,20 @@ export const addProject = async (projectData) => {
   }
 };
 
-export const addUserToProject = async (projectId, userIds) => {
+export const addUserToProject = async (projectId, userId) => {
   try {
+    console.log(`Adding user ${userId} to project ${projectId}`);
     const response = await apiClient.post(
       `${API_ENDPOINTS.ADD_USER_TO_PROJECT}/${projectId}`,
-      { user_ids: Array.isArray(userIds) ? userIds : [userIds] }
+      { user_ids: [userId] }
     );
+    console.log('Full addUserToProject response:', response.data);
     return response.data;
   } catch (error) {
-    throw {
-      message: error.response?.data?.message || 'Failed to add user to project',
-      status: error.response?.status,
-      error: error.response?.data
-    };
+    console.error('Full error adding user:', error);
+    throw error;
   }
 };
-
 
 export const updateProject = async (projectId, projectData) => {
   try {
@@ -233,6 +248,13 @@ export const deleteTask = async (taskId) => {
 };
 
 export const getUsers = async () => {
-  const response = await apiClient.get('/users');
-  return response.data;
+  try {
+    console.log('Fetching all users');
+    const response = await apiClient.get('/users');
+    console.log('Raw getUsers response:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching users:', error);
+    throw error;
+  }
 };

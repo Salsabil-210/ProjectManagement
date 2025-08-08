@@ -1,21 +1,15 @@
-const db = require('../config/db');
-const { isProjectExisting } = require('../controllers/projectController');
+import db from '../config/db.js';
+import { isProjectExisting, isUserInProject } from '../controllers/projectController.js';
 
-async function isUserExisting(user_id) {
+export async function isUserExisting(user_id) {
     const result = await db.query(
         `SELECT id FROM users WHERE id = $1`,
         [user_id]
     );
     return result.rows.length > 0;
 }
-async function isUserInproject(user_id,project_id){
-    const result= await db.query(
-        `SELECT *FROM project_users WHERE user_id =$1 AND project_id =$2`,
-        [user_id,project_id]
-    );
-    return result.rows.length >0;
-}
-async function isTaskExist(task_id) {
+
+export async function isTaskExist(task_id) {
     const result = await db.query(
         `SELECT id FROM tasks WHERE id = $1`,
         [task_id]
@@ -23,9 +17,9 @@ async function isTaskExist(task_id) {
     return result.rows.length > 0;
 }
 
-exports.addTask = async (req, res) => {
+export const addTask = async (req, res) => {
     try {
-        const { name, status , start_date, end_date, user_id, project_id , is_completed} = req.body;
+        const { name,description, status , start_date, end_date, user_id, project_id , is_completed} = req.body;
 
         if (!name || !start_date || !end_date || !user_id) {
             return res.status(400).json({
@@ -50,7 +44,7 @@ exports.addTask = async (req, res) => {
              });
           }
 
-          const isProjectMember = await isUserInproject(user_id, project_id);
+          const isProjectMember = await isUserInProject(project_id,user_id);
 
         if(!isProjectMember){
             return res.status(403).json({
@@ -62,10 +56,10 @@ exports.addTask = async (req, res) => {
 
 
         const newTask = await db.query(
-            `INSERT INTO tasks (admin_id,name, status, is_completed, start_date, end_date, user_id, project_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7 ,$8)
+            `INSERT INTO tasks (admin_id,name,description, status, is_completed, start_date, end_date, user_id, project_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7 ,$8,$9)
              RETURNING *`,
-            [req.user.id,name, status, is_completed, start_date, end_date, user_id, project_id ]
+            [req.user.id,name,description, status, is_completed, start_date, end_date, user_id, project_id ]
         );
 
         return res.status(201).json({
@@ -83,7 +77,7 @@ exports.addTask = async (req, res) => {
     }
 };
 
-exports.getTask = async (req, res) => {
+export const getTask = async (req, res) => {
     try {
         const { task_id } = req.params;
 
@@ -103,7 +97,7 @@ exports.getTask = async (req, res) => {
         }
 
         const task = await db.query(
-            `SELECT id, name, status, is_completed, start_date, end_date, user_id, project_id 
+            `SELECT id, name,description ,status, is_completed, start_date, end_date, user_id, project_id 
              FROM tasks 
              WHERE id = $1 AND user_id = $2`,
             [task_id, user_id]
@@ -123,12 +117,12 @@ exports.getTask = async (req, res) => {
     }
 };
 
-exports.updateTask = async (req, res) => {
+export const updateTask = async (req, res) => {
     try {
         const { id } = req.params;
-        const { name, status, is_completed, start_date, end_date, user_id } = req.body;
+        const { name,description, status, is_completed, start_date, end_date, user_id } = req.body;
 
-        if (!name && !status && !start_date && !end_date) {
+        if (!name && !description && !status && !start_date && !end_date && !user_id) {
             return res.status(400).json({ 
                 success: false, 
                 message: 'At least one update is required' 
@@ -143,20 +137,13 @@ exports.updateTask = async (req, res) => {
         }
 
         const taskResult = await db.query(
-            'SELECT project_id FROM tasks WHERE id = $1',
+            'SELECT project_id, user_id AS current_user_id FROM tasks WHERE id = $1',
             [id]
         );
-        const project_id = taskResult.rows[0].project_id;
+        const { project_id, current_user_id } = taskResult.rows[0];
 
-       
-            if (!(await isUserExisting(user_id))) {
-                return res.status(404).json({
-                    success: false,
-                    message: 'User not found'
-                });
-            
-
-            if (!(await isUserInProject(user_id, project_id))) {
+        if (user_id !== undefined && user_id !== current_user_id) {
+            if (!(await isUserInProject(project_id, user_id))) {
                 return res.status(403).json({
                     success: false,
                     message: 'Cannot assign task to non-project member'
@@ -166,17 +153,19 @@ exports.updateTask = async (req, res) => {
 
         const updatedTask = await db.query(
             `UPDATE tasks SET
-                name = $1,
-                status = $2,
-                is_completed = $3,
-                start_date = $4,
-                end_date = $5,
-                user_id = $6,
-                updated_at = CURRENT_TIMESTAMP
-             WHERE id = $7
+              name = COALESCE($1, name),
+              description = COALESCE($2, description),
+              status = COALESCE($3, status),
+              is_completed = COALESCE($4, is_completed),
+              start_date = COALESCE($5, start_date),
+              end_date = COALESCE($6, end_date),
+              user_id = COALESCE($7, user_id),
+              updated_at = CURRENT_TIMESTAMP
+             WHERE id = $8
              RETURNING *`,
-            [name, status, is_completed, start_date, end_date, user_id, id]
-        );
+            [name, description, status, is_completed, start_date, end_date, user_id, id]
+          );
+        
 
         return res.status(200).json({
             success: true,
@@ -193,7 +182,7 @@ exports.updateTask = async (req, res) => {
     }
 };
 
-exports.deleteTask = async (req,res) =>{
+export const deleteTask = async (req,res) =>{
     try{
         const {id} = req.params;
         
@@ -223,7 +212,7 @@ exports.deleteTask = async (req,res) =>{
     }
 }
 
-exports.userStatustask = async (req, res) => {
+export const userStatustask = async (req, res) => {
     try {
         const { id } = req.params;
         const { task_status } = req.body;
@@ -261,7 +250,7 @@ exports.userStatustask = async (req, res) => {
     }
 };
 
-exports.updatesUsertatus = async(req,res) =>{
+export const updatesUsertatus = async(req,res) =>{
  try{
   const{id}=req.params;
   const{task_status} = req.body;
@@ -295,7 +284,7 @@ exports.updatesUsertatus = async(req,res) =>{
  }
 }
 
-exports.getTasks = async (req, res) => {
+export const getTasks = async (req, res) => {
   const tasks = await db.query(
     'SELECT * FROM tasks'
 );
@@ -305,7 +294,7 @@ exports.getTasks = async (req, res) => {
      });
 };
 
-exports.getTasksByProject = async (req, res) => {
+export const getTasksByProject = async (req, res) => {
   const { projectId } = req.params;
   const tasks = await db.query(
     'SELECT * FROM tasks WHERE project_id = $1',

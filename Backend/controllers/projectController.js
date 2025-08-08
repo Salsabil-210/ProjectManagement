@@ -1,8 +1,8 @@
-const db = require('../config/db');
-const isAdmin = require('../middleware/authmiddleware');
-const AddUser = require('../controllers/authController');
+import db from '../config/db.js';
+import isAdmin from '../middleware/authmiddleware.js';
+import AddUser from '../controllers/authController.js';
 
-async function isUsersExisting(user_ids) {
+export async function isUsersExisting(user_ids) {
     if (!Array.isArray(user_ids)) user_ids = [user_ids];
     if (user_ids.length === 0) 
         return false;
@@ -13,7 +13,7 @@ async function isUsersExisting(user_ids) {
     return result.rows.length === user_ids.length;
 }
 
-async function isProjectExisting(project_id){
+export async function isProjectExisting(project_id){
     const projectExist = await db.query(
         `SELECT id FROM projects WHERE id =$1`,
         [project_id]
@@ -21,7 +21,16 @@ async function isProjectExisting(project_id){
     return projectExist.rows.length > 0;
 }
 
-exports.addProject = async (req, res) => {
+ export async function isUserInProject(project_id,user_id) {
+    const result = await db.query(
+      `SELECT  1 FROM project_users 
+       WHERE project_id = $1 AND user_id = $2`,
+      [project_id,user_id]
+    );
+    return result.rowCount > 0; 
+  }
+
+export const addProject = async (req, res) => {
     try {
         const { name, description, start_date, end_date, user_ids } = req.body;
 
@@ -62,8 +71,7 @@ exports.addProject = async (req, res) => {
         res.status(500).json({ success: false, message: 'Error creating project.' });
     }
 };
-
-exports.getprojects = async (req, res) => {
+export const getprojects = async (req, res) => {
     try {
         let projectsQuery;
         if (req.user.is_admin) {
@@ -108,7 +116,7 @@ exports.getprojects = async (req, res) => {
     }
 };
 
-exports.getProjectDetails = async (req, res) => {
+export const getProjectDetails = async (req, res) => {
     try {
       const { id } = req.params;
       
@@ -141,9 +149,9 @@ exports.getProjectDetails = async (req, res) => {
         message: 'Error fetching project details' 
       });
     }
-  };
+};
    
-exports.updateProject = async (req, res) => {
+export const updateProject = async (req, res) => {
     try {
         const { name, description, start_date, end_date, user_ids } = req.body;
         const { id } = req.params;
@@ -188,7 +196,7 @@ exports.updateProject = async (req, res) => {
     }
 };
 
-exports.deleteProject = async (req, res) => {
+export const deleteProject = async (req, res) => {
     try {
         const { id } = req.params;
 
@@ -216,7 +224,7 @@ exports.deleteProject = async (req, res) => {
     }
 };
 
-exports.adduserproject = async (req, res) => {
+export const adduserproject = async (req, res) => {
     try {
         const { id } = req.params;
         const { user_ids } = req.body;
@@ -289,82 +297,98 @@ exports.adduserproject = async (req, res) => {
     }
 };
 
-exports.deleteUserproject = async (req, res) => {
+export const deleteUserproject = async (req, res) => {
     try { 
         const { user_id, id } = req.params;
+        
+        console.log(`Attempting to remove user ${user_id} from project ${id}`); // Debug log
 
-        if (!(await isProjectExisting(id))) {
+        // Validate project exists
+        const projectExists = await isProjectExisting(id);
+        if (!projectExists) {
+            console.log(`Project ${id} not found`); // Debug log
             return res.status(404).json({
                 success: false, 
                 message: 'Project not found!'
             });
         }
 
-        if (!(await isUserExisting(user_id))) {
-            return res.status(404).json({ 
-                success: false, 
-                message: 'User not found!'
-            });
-        }
+        // // Validate user is in project
+        // const userInProject = await isUserInProject(id, user_id);
+        // if (!userInProject) {
+        //     console.log(`User ${user_id} not found in project ${id}`); 
+        //     return res.status(404).json({
+        //         success: false,
+        //         message: 'User is not a member of this project'
+        //     });
+        // }
 
-        await db.query(
-            'DELETE FROM project_users WHERE project_id = $1 AND user_id = $2',
+        // Execute deletion
+        const deleteResult = await db.query(
+            'DELETE FROM project_users WHERE project_id = $1 AND user_id = $2 RETURNING *',
             [id, user_id]
         );
 
+        // Verify deletion
+        if (deleteResult.rowCount === 0) {
+            console.log('Delete query executed but no rows affected'); // Debug log
+            return res.status(404).json({
+                success: false,
+                message: 'User was not removed (no matching record found)'
+            });
+        }
+
+        console.log(`Successfully removed user ${user_id} from project ${id}`); // Debug log
         return res.status(200).json({
             success: true,
-            message: `User from project deleted successfully`
+            message: 'User removed from project successfully',
+            data: deleteResult.rows[0] // Return deleted record for confirmation
         });
 
     } catch(error) {
+        console.error('Error in deleteUserproject:', error); // Detailed error log
         return res.status(500).json({
             success: false,
-            message: `Server Error during deleting user from the project`
+            message: 'Server error while removing user from project',
+            error: process.env.NODE_ENV === 'development' ? error.message : undefined
         });
     }
 }
    
-exports.getprojectUsers = async (req,res) => {
+export const getprojectUsers = async (req, res) => {
     try {
-        const {id,user_id} = req.params;
+        const { id } = req.params;
 
-        if(req.user.id !== id){
-            return res.status(403).json({
-                sucess:false,
-                message:`You don't have access to this project`
-            });
-
-        }
-        if (!(await isUserExisting(user_id))) {
+        if (!(await isProjectExisting(id))) {
             return res.status(404).json({
-                 success: false,
-                 message: 'User not found!' 
-                });
-        }
-        
-         if (!(await isProjectExisting(id))) {
-           return res.status(404).json({ 
-                 success: false, 
-                 message: 'Project not found!' 
-                 });
+                success: false,
+                message: 'Project not found!'
+            });
         }
 
-        const userResult = await db.query (
-            `SELECT users. * FROM users JOIN projects ON users.id = projects.user_id
-            WHERE projects.id =$1`,
+        const users = await db.query(
+            `SELECT u.id, u.name, u.email 
+             FROM users u 
+             JOIN project_users pu ON u.id = pu.user_id 
+             WHERE pu.project_id = $1`,
             [id]
         );
 
-    } catch(error){
+        return res.status(200).json({
+            success: true,
+            data: users.rows
+        });
+
+    } catch(error) {
+        console.error('Error fetching project users:', error);
         return res.status(500).json({
-            sucess:false,
-            message:`Server Error during while fetching project user`
-        })
+            success: false,
+            message: 'Server error while fetching project users'
+        });
     }
 }
 
-exports.getprojectTasks = async(req,res) => {
+export const getprojectTasks = async(req,res) => {
     try {
         const { id } = req.params;
        
@@ -453,4 +477,3 @@ exports.getprojectTasks = async(req,res) => {
     }
 }
 
-exports.isProjectExisting = isProjectExisting;

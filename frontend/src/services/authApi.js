@@ -186,7 +186,6 @@ export const setNewPassword = async ({ email, code, newPassword }) => {
     console.log('Setting new password with data:', { email, code, newPassword: '***' });
     const response = await apiClient.post(API_ENDPOINTS.SET_NEW_PASSWORD, data);
     console.log('Set new password response:', response);
-    
     if (!response || !response.data) {
       throw { message: 'Invalid response from server' };
     }

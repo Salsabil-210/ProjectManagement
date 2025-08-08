@@ -14,16 +14,19 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
   const [error, setError] = useState(null);
   const [hasChanges, setHasChanges] = useState(false);
 
+  // Add debugging to see what data we're receiving
   useEffect(() => {
+    console.log('Task prop changed:', task);
     if (task) {
       const initialData = {
         name: task.name || '',
         status: task.status || 'Opened',
-        description: task.description || '',
+        description: task.description || '', // Make sure this is being set
         start_date: task.start_date ? formatDateToYYYYMMDD(task.start_date) : '',
         end_date: task.end_date ? formatDateToYYYYMMDD(task.end_date) : '',
         user_id: task.user_id || ''
       };
+      console.log('Setting initial task data:', initialData);
       setTaskData(initialData);
       setHasChanges(false);
       setError(null);
@@ -44,10 +47,6 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
     }
   };
 
-  const formatDateForBackend = (dateString) => {
-    return formatDateToYYYYMMDD(dateString);
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     
@@ -62,24 +61,37 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
     try {
       const updatedFields = {};
       
+      // Trim all text fields before comparison
       const trimmedName = taskData.name.trim();
       const trimmedDescription = taskData.description.trim();
 
-      if (trimmedName !== task.name) updatedFields.name = trimmedName;
-      if (taskData.status !== task.status) updatedFields.status = taskData.status;
-      if (trimmedDescription !== task.description) updatedFields.description = trimmedDescription;
+      // Check each field for changes
+      if (trimmedName !== (task.name || '').trim()) {
+        updatedFields.name = trimmedName;
+      }
+      
+      // ALWAYS include description if it has changed OR if it's different from original
+      if (trimmedDescription !== (task.description || '').trim()) {
+        updatedFields.description = trimmedDescription;
+      }
+      
+      if (taskData.status !== task.status) {
+        updatedFields.status = taskData.status;
+      }
       
       const currentStartDateFormatted = formatDateToYYYYMMDD(task.start_date);
       const currentEndDateFormatted = formatDateToYYYYMMDD(task.end_date);
 
       if (taskData.start_date !== currentStartDateFormatted) {
-        updatedFields.start_date = formatDateForBackend(taskData.start_date);
+        updatedFields.start_date = taskData.start_date;
       }
       if (taskData.end_date !== currentEndDateFormatted) {
-        updatedFields.end_date = formatDateForBackend(taskData.end_date);
+        updatedFields.end_date = taskData.end_date;
       }
 
-      if (taskData.user_id !== task.user_id) updatedFields.user_id = taskData.user_id;
+      if (taskData.user_id !== task.user_id) {
+        updatedFields.user_id = taskData.user_id;
+      }
 
       if (taskData.status === 'Closed') {
         updatedFields.is_completed = true;
@@ -88,6 +100,7 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
       }
 
       console.log('Updating task with fields:', updatedFields);
+      console.log('Original task data:', task);
 
       const response = await updateTask(task.id, updatedFields);
       
@@ -107,28 +120,29 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
+    console.log(`Input changed: ${name} = ${value}`); // Debug log
+    
     setTaskData(prev => {
-      let newValue = value;
-      if (name === 'name' || name === 'description') {
-        newValue = value.trim();
-      }
-
       const newData = {
         ...prev,
-        [name]: newValue
+        [name]: value
       };
       
+      // Check if any field has changed
       const hasChanged = Object.keys(newData).some(key => {
         if (key === 'start_date' || key === 'end_date') {
           const originalFormattedDate = formatDateToYYYYMMDD(task[key]);
           return newData[key] !== originalFormattedDate;
         }
         if (key === 'name' || key === 'description') {
-          return newData[key] !== (task[key] || '').trim();
+          const originalValue = (task[key] || '').trim();
+          const newValue = newData[key].trim();
+          return newValue !== originalValue;
         }
-        return newData[key] !== task[key];
+        return newData[key] !== (task[key] || '');
       });
       
+      console.log('Has changes:', hasChanged); // Debug log
       setHasChanges(hasChanged);
       return newData;
     });
@@ -176,7 +190,7 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
                   <strong>Assigned to:</strong> {assignedUser ? `${assignedUser.name} (${assignedUser.id})` : 'Unassigned'}<br/>
                   <strong>Status:</strong> <span style={getStatusStyle(taskData.status)}>{taskData.status}</span><br/>
                   <strong>Duration:</strong> {taskData.start_date && taskData.end_date ? 
-                    `${formatDateToYYYYMMDD(taskData.start_date)} to ${formatDateToYYYYMMDD(taskData.end_date)}` : 
+                    `${taskData.start_date} to ${taskData.end_date}` : 
                     'Not specified'}
                 </p>
               </div>
@@ -191,7 +205,16 @@ const TaskDetailsModal = ({ show, task, onClose, onUpdate, projectId, users }) =
                 onChange={handleInputChange}
                 placeholder="Write the task description..."
                 rows="4"
+                maxLength="300"
               />
+              <div style={styles.descriptionDebug}>
+                Debug: Current description value: "{taskData.description}"
+              </div>
+              {taskData.status === 'Closed' && taskData.description && (
+                <div style={styles.completedTaskNote}>
+                  <strong>✓ Task Completed:</strong> Description preserved for reference
+                </div>
+              )}
             </div>
 
             <div style={styles.detailsGrid}>
@@ -400,6 +423,21 @@ const styles = {
     fontFamily: 'inherit',
     boxSizing: 'border-box'
   },
+  descriptionDebug: {
+    fontSize: '12px',
+    color: '#888',
+    marginTop: '5px',
+    fontStyle: 'italic'
+  },
+  completedTaskNote: {
+    marginTop: '10px',
+    padding: '8px 12px',
+    backgroundColor: '#1B4D3E',
+    border: '1px solid #4CAF50',
+    borderRadius: '6px',
+    fontSize: '13px',
+    color: '#4CAF50'
+  },
   detailsGrid: {
     display: 'grid',
     gridTemplateColumns: '1fr 1fr',
@@ -448,13 +486,11 @@ const styles = {
     cursor: 'pointer'
   },
   summaryDisplay: {
-    padding: '0 30px',
-    marginBottom: '20px',
     backgroundColor: '#1D1A27',
-    margin: '0 30px 20px',
     padding: '15px',
     borderRadius: '8px',
-    border: '1px solid #4B3B5C'
+    border: '1px solid #4B3B5C',
+    marginTop: '15px'
   },
   summaryTitle: {
     fontSize: '14px',
