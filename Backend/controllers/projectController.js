@@ -30,10 +30,11 @@ export async function isProjectExisting(project_id){
     return result.rowCount > 0; 
   }
 
-export const addProject = async (req, res) => {
+  export const addProject = async (req, res) => {
     try {
         const { name, description, start_date, end_date, user_ids } = req.body;
 
+        
         if (!name || !description || !start_date || !end_date || !user_ids || !Array.isArray(user_ids) || user_ids.length === 0) {
             return res.status(400).json({
                 success: false,
@@ -41,36 +42,65 @@ export const addProject = async (req, res) => {
             });
         }
 
-        if (!(await isUsersExisting(user_ids))) {
-            return res.status(400).json({
-                success: false,
-                message: `One or more user IDs do not exist.`
-            });
-        }
+    
+        await db.query('BEGIN');
 
-        const newProject = await db.query(
-            'INSERT INTO projects (admin_id, name, description, start_date, end_date) VALUES ($1, $2, $3, $4, $5) RETURNING *',
-            [req.user.id, name, description, start_date, end_date]
-        );
-        const projectId = newProject.rows[0].id;
+        try {
+            
+            const usersCheck = await db.query(
+                'SELECT id FROM users WHERE id = ANY($1::int[])',
+                [user_ids]
+            );
+            
+            if (usersCheck.rowCount !== user_ids.length) {
+                await db.query('ROLLBACK');
+                return res.status(400).json({
+                    success: false,
+                    message: 'One or more user IDs do not exist'
+                });
+            }
 
-        for (const userId of user_ids) {
+           
+            const newProject = await db.query(
+                'INSERT INTO projects (admin_id, name, description, start_date, end_date, user_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *',
+                [req.user.id, name, description, start_date, end_date, req.user.id] // Using admin_id as user_id or you can pass user_ids[0] if you want
+            );
+            const projectId = newProject.rows[0].id;
+
+            
             await db.query(
-                'INSERT INTO project_users (project_id, user_id) VALUES ($1, $2)',
-                 [projectId, userId]);
+                `INSERT INTO project_users (project_id, user_id)
+                 SELECT $1, unnest($2::int[])`,
+                [projectId, user_ids]
+            );
+
+            await db.query('COMMIT');
+            
+            return res.status(201).json({
+                success: true,
+                message: 'Project created successfully with all users assigned',
+                data: {
+                    project: newProject.rows[0],
+                    assigned_users: user_ids
+                }
+            });
+
+        } catch (error) {
+            await db.query('ROLLBACK');
+            throw error; 
         }
 
-        res.status(201).json({
-             success: true,
-              message: 'Project added successfully.',
-               data: newProject.rows[0],
-             user_ids});
-             
     } catch (error) {
         console.error('Error creating project:', error);
-        res.status(500).json({ success: false, message: 'Error creating project.' });
+        
+        return res.status(500).json({ 
+            success: false, 
+            message: 'Failed to create project',
+            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+        });
     }
 };
+
 export const getprojects = async (req, res) => {
     try {
         let projectsQuery;
@@ -156,43 +186,79 @@ export const updateProject = async (req, res) => {
         const { name, description, start_date, end_date, user_ids } = req.body;
         const { id } = req.params;
 
-        if (!name || !description || !start_date || !end_date || !user_ids || !Array.isArray(user_ids) || user_ids.length === 0) {
+        if (!name || !description || !start_date || !end_date || !user_ids || !Array.isArray(user_ids)) {
             return res.status(400).json({ 
                 success: false, 
-                message: 'All fields and at least one user are required.' 
+                message: 'All fields are required.' 
             });
         }
-       if(!(await isProjectExisting(id))){
-        return res.status(404).json({
-            sucess:false,
-            message: `This project Id Doesn't exist`
-        });
 
-       }
-        await db.query(
-            `UPDATE projects SET name = $1, description = $2, start_date = $3, end_date = $4 WHERE id = $5`,
-            [name, description, start_date, end_date, id]
-        );
-
-        await db.query('DELETE FROM project_users WHERE project_id = $1', 
-            [id]);
-        for (const userId of user_ids) {
-          updatedproject = await db.query('INSERT INTO project_users (project_id, user_id) VALUES ($1, $2)',
-                 [id, userId]);
+        if (!(await isProjectExisting(id))) {
+            return res.status(404).json({
+                success: false,
+                message: `This project ID doesn't exist`
+            });
         }
 
-        res.status(200).json({
-             success: true, 
-             message: 'Project updated successfully', 
-             data: updatedproject.rows[0],
-            user_ids
+        // Start transaction
+        await db.query('BEGIN');
+
+        try {
+            // 1. Update project details
+            const updatedProject = await db.query(
+                `UPDATE projects 
+                 SET name = $1, description = $2, start_date = $3, end_date = $4 
+                 WHERE id = $5 
+                 RETURNING *`,
+                [name, description, start_date, end_date, id]
+            );
+
+            // 2. Clear existing users
+            await db.query('DELETE FROM project_users WHERE project_id = $1', [id]);
+
+            // 3. Add new users (using batch insert for better performance)
+            if (user_ids.length > 0) {
+                await db.query(
+                    `INSERT INTO project_users (project_id, user_id)
+                     SELECT $1, unnest($2::int[])`,
+                    [id, user_ids]
+                );
+            }
+
+            // Commit transaction
+            await db.query('COMMIT');
+
+            // 4. Get the updated project with users
+            const projectWithUsers = await db.query(
+                `SELECT p.*, array_agg(pu.user_id) as user_ids
+                 FROM projects p
+                 LEFT JOIN project_users pu ON p.id = pu.project_id
+                 WHERE p.id = $1
+                 GROUP BY p.id`,
+                [id]
+            );
+
+            res.status(200).json({
+                success: true, 
+                message: 'Project updated successfully', 
+                data: {
+                    project: updatedProject.rows[0],
+                    user_ids: user_ids
+                }
             });
-            
+
+        } catch (error) {
+            await db.query('ROLLBACK');
+            throw error;
+        }
+
     } catch (error) {
         console.error('Error updating project:', error);
         res.status(500).json({
-             success: false,
-             message: 'Internal server error' });
+            success: false,
+            message: 'Internal server error',
+            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+        });
     }
 };
 
@@ -298,59 +364,46 @@ export const adduserproject = async (req, res) => {
 };
 
 export const deleteUserproject = async (req, res) => {
-    try { 
-        const { user_id, id } = req.params;
-        
-        console.log(`Attempting to remove user ${user_id} from project ${id}`); // Debug log
+    const { user_id, id } = req.params;
+    
+    try {
+        const result = await db.query(`
+            WITH deleted AS (
+                DELETE FROM project_users 
+                WHERE project_id = $1 AND user_id = $2
+                RETURNING *
+            )
+            SELECT 
+                (SELECT COUNT(*) FROM deleted) AS deleted_count,
+                (SELECT EXISTS(SELECT 1 FROM projects WHERE id = $1)) AS project_exists
+        `, [id, user_id]);
 
-        // Validate project exists
-        const projectExists = await isProjectExisting(id);
-        if (!projectExists) {
-            console.log(`Project ${id} not found`); // Debug log
-            return res.status(404).json({
-                success: false, 
-                message: 'Project not found!'
-            });
-        }
+        const { deleted_count, project_exists } = result.rows[0];
 
-        // // Validate user is in project
-        // const userInProject = await isUserInProject(id, user_id);
-        // if (!userInProject) {
-        //     console.log(`User ${user_id} not found in project ${id}`); 
-        //     return res.status(404).json({
-        //         success: false,
-        //         message: 'User is not a member of this project'
-        //     });
-        // }
-
-        // Execute deletion
-        const deleteResult = await db.query(
-            'DELETE FROM project_users WHERE project_id = $1 AND user_id = $2 RETURNING *',
-            [id, user_id]
-        );
-
-        // Verify deletion
-        if (deleteResult.rowCount === 0) {
-            console.log('Delete query executed but no rows affected'); // Debug log
+        if (!project_exists) {
             return res.status(404).json({
                 success: false,
-                message: 'User was not removed (no matching record found)'
+                message: 'Project not found'
             });
         }
 
-        console.log(`Successfully removed user ${user_id} from project ${id}`); // Debug log
+        if (deleted_count === 0) {
+            return res.status(404).json({
+                success: false,
+                message: 'User was not in this project'
+            });
+        }
+
         return res.status(200).json({
             success: true,
-            message: 'User removed from project successfully',
-            data: deleteResult.rows[0] // Return deleted record for confirmation
+            message: 'User removed from project'
         });
 
-    } catch(error) {
-        console.error('Error in deleteUserproject:', error); // Detailed error log
+    } catch (error) {
+        console.error('Delete error:', error);
         return res.status(500).json({
             success: false,
-            message: 'Server error while removing user from project',
-            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+            message: 'Server error during removal'
         });
     }
 }

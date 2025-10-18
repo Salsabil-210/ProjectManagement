@@ -6,6 +6,14 @@ const nodemailer = require('nodemailer');
 const { generateSecureToken } = require('../util/passwordUtils');
 const cookie = require ('cookie-parser');
 const winston = require('winston');
+const { 
+    generateAccessToken, 
+    generateRefreshToken, 
+    verifyRefreshToken, 
+    setTokenCookies, 
+    clearTokenCookies,
+    getRefreshTokenFromRequest 
+} = require('../util/tokenService');
 const tokenBlacklist = new Set();
 const failedLoginAttempts = {};
 const isAdmin = require('../middleware/authmiddleware');
@@ -18,34 +26,6 @@ const logger = winston.createLogger({
         new winston.transports.Console(),
     ],
 });
-
-const generateAccessToken = (userId) => {
-    return jwt.sign(
-        { user: userId },
-        process.env.JWT_SECRET,
-        { expiresIn: '24h'}
-    );
-};
-  
-const generateRefreshToken = (userId) => {
-    return jwt.sign(
-        { user: userId },
-        process.env.REFRESH_TOKEN_SECRET,
-        { expiresIn: '7d' }
-    );
-};
-
-const verifyToken = (token) => {
-    try {
-        if (!token) {
-            return null;
-        }
-        return jwt.verify(token, process.env.JWT_SECRET);
-    } catch (error) {
-        console.error('Token verification error:', error);
-        return null;
-    }
-};
 
 
 const generateEmailVerificationToken = () => {
@@ -160,19 +140,7 @@ exports.loginUser = async (req, res) => {
         const accesstoken = generateAccessToken(user.id);
         const refreshtoken = generateRefreshToken(user.id);
 
-        res.cookie('accessToken', accesstoken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
-            maxAge: 20 * 60 * 60 * 1000
-        });
-        
-        res.cookie('refreshtoken', refreshtoken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
-            maxAge: 7 * 24 * 60 * 60 * 1000 
-        });
+        setTokenCookies(res, accesstoken, refreshtoken);
 
         const { password: _, ...userWithoutPassword } = user;
 
@@ -196,8 +164,7 @@ exports.loginUser = async (req, res) => {
 
 exports.logout = async (req, res) => {
     try {
-    const {refreshtoken } = req.cookies;
-    let accesstoken;
+        let accesstoken;
 
         if (req.cookies && req.cookies.accesstoken) {
             accesstoken = req.cookies.accesstoken;
@@ -208,17 +175,8 @@ exports.logout = async (req, res) => {
         if (accesstoken) {
             tokenBlacklist.add(accesstoken);
         }
-        res.clearCookie('accesstoken',{
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict'
-        });
-
-        res.clearCookie ('refreshtoken',refreshtoken,{
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict'
-        });
+        
+        clearTokenCookies(res);
 
         res.status(200).json({
             success: true,
@@ -403,7 +361,7 @@ exports.deleteUser = async (req,res)=>{
           message: `Error deleting the user: ${error.message}`
       });
     }
-  }
+}
 
 exports.verifyEmail = async (req, res) => {
     try {
@@ -820,7 +778,8 @@ exports.getAllUsers = async (req, res) => {
 
 exports.refreshToken = async (req, res) => {
     try {
-        const { refreshtoken } = req.body;
+        // Get refresh token from body or cookies
+        const refreshtoken = getRefreshTokenFromRequest(req);
         
         if (!refreshtoken) {
             return res.status(401).json({
@@ -829,16 +788,16 @@ exports.refreshToken = async (req, res) => {
             });
         }
 
-        let payload;
-        try {
-            payload = jwt.verify(refreshtoken, process.env.REFRESH_TOKEN_SECRET);
-        } catch (err) {
+        // Verify the refresh token
+        const payload = verifyRefreshToken(refreshtoken);
+        if (!payload) {
             return res.status(401).json({
                 success: false,
                 message: 'Invalid or expired refresh token'
             });
         }
 
+        // Check if user still exists
         const user = await db.query('SELECT id FROM users WHERE id = $1', [payload.user]);
         if (user.rows.length === 0) {
             return res.status(401).json({
@@ -847,22 +806,12 @@ exports.refreshToken = async (req, res) => {
             });
         }
 
+        // Generate new tokens
         const newAccessToken = generateAccessToken(payload.user);
         const newRefreshToken = generateRefreshToken(payload.user);
 
-        res.cookie('accessToken', newAccessToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
-            maxAge: 15 * 60 * 1000 
-        });
-
-        res.cookie('refreshToken', newRefreshToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
-            maxAge: 7 * 24 * 60 * 60 * 1000 
-        });
+        // Set tokens in cookies
+        setTokenCookies(res, newAccessToken, newRefreshToken);
 
         res.status(200).json({
             success: true,

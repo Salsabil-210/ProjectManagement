@@ -28,8 +28,7 @@ const EditProjectModal = ({
     try {
       setUserManagementLoading(true);
       const response = await getProjectUsers(actualProjectId);
-      
-      // Handle multiple response formats
+     
       const users = response?.data?.users || response?.users || response?.data || [];
       setCurrentUsers(users);
       
@@ -56,15 +55,13 @@ const EditProjectModal = ({
     try {
       setUserManagementLoading(true);
       
-      // 1. Add user via API
       console.log(`Adding user ${selectedUserId} to project ${actualProjectId}`);
       await addUserToProject(actualProjectId, selectedUserId);
 
-      // 2. Fetch UPDATED project users
       const updatedResponse = await getProjectUsers(actualProjectId);
       const updatedUsers = updatedResponse?.data?.users || updatedResponse?.users || [];
       
-      // 3. Update UI
+     
       setCurrentUsers(updatedUsers);
       setSelectedUserId('');
       
