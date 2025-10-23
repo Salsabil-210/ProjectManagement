@@ -128,7 +128,16 @@ export const loginUser = async (credentials) => {
     });
     
 if (response.data && response.data.accesstoken) {
-  localStorage.setItem('token', response.data.accesstoken); 
+  localStorage.setItem('token', response.data.accesstoken);
+  const userPayload = response.data.data || null;
+  if (userPayload) {
+    try {
+      localStorage.setItem('user', JSON.stringify({ ...userPayload, is_admin: response.data.is_admin ?? userPayload.is_admin }));
+    } catch (storageError) {
+      console.error('Failed to persist user session:', storageError);
+      localStorage.removeItem('user');
+    }
+  }
   return response.data;
 }
     throw new Error('Invalid response from server');
@@ -222,9 +231,11 @@ export const logoutUser = async () => {
   try {
     const response = await apiClient.post(API_ENDPOINTS.LOGOUT);
     localStorage.removeItem('token');
+    localStorage.removeItem('user');
     return response.data;
   } catch (error) {
     localStorage.removeItem('token');
+    localStorage.removeItem('user');
     throw error;
   }
 };

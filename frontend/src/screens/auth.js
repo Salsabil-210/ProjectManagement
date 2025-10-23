@@ -19,10 +19,14 @@ const Auth = ({ onLoginSuccess }) => {
       });
       
       if (response && response.success) {
+        const userData = response.data || null;
+        const isAdmin = Boolean(response.is_admin);
+
         if (onLoginSuccess) {
-          onLoginSuccess();
+          onLoginSuccess({ user: userData, isAdmin });
         }
-        navigate('/home');
+
+        navigate(isAdmin ? '/admin' : '/home');
       } else {
         setError('Login failed! Please check your credentials.');
       }
