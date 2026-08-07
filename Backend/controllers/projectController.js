@@ -526,5 +526,20 @@ const getprojectTasks = async(req,res) => {
             message: "Server Error"
         });
     }
-}
+};
+
+module.exports = {
+    isUsersExisting,
+    isProjectExisting,
+    isUserInProject,
+    addProject,
+    getprojects,
+    getProjectDetails,
+    updateProject,
+    deleteProject,
+    adduserproject,
+    deleteUserproject,
+    getprojectUsers,
+    getprojectTasks
+};
 

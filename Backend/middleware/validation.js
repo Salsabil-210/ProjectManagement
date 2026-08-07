@@ -1,14 +1,17 @@
 const validate = (schema) => {
   return (req, res, next) => {
-    const { error } = schema.validate(req.body, { 
-        abortEarly: false
+    const { error, value } = schema.validate(req.body, { 
+        abortEarly: false,
+        stripUnknown: true
      });
     if (error) {
       return res.status(400).json({
         success: false,
-        message: error.details.map(d => d.message).join(', ')
+        message: error.details.map(d => d.message).join(', '),
+        errors: error.details.map(d => d.message)
       });
     }
+    req.body = value;
     next();
   };
 };

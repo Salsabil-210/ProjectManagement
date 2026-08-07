@@ -11,8 +11,7 @@ const {
     loginLimiter, 
     registerLimiter, 
     apiLimiter, 
-    securityHeaders,
-    validateApiKey
+    securityHeaders
 } = require('./middleware/security');
 const authRoutes = require('./routes/authRoutes');
 const projectRoutes = require('./routes/projectRoutes');
