@@ -1,18 +1,28 @@
 {
-  "name": "task-management-system",
+  "name": "task-management-backend",
   "version": "1.0.0",
   "private": true,
-  "workspaces": [
-    "Backend",
-    "frontend"
-  ],
+  "description": "Backend API for Task Management System",
+  "main": "server.js",
   "scripts": {
-    "install:backend": "cd Backend && npm install",
-    "install:frontend": "cd frontend && npm install",
-    "install:all": "npm run install:backend && npm run install:frontend",
-    "start:backend": "cd Backend && npm start",
-    "start:frontend": "cd frontend && npm start",
-    "build:frontend": "cd frontend && npm run build",
-    "deploy": "npm run install:all && npm run build:frontend"
+    "start": "node server.js",
+    "dev": "node server.js",
+    "create-tables": "node scripts/create-tables.js",
+    "generate-api-key": "node scripts/generate-api-key.js"
+  },
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "joi": "^17.13.3",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^6.10.0",
+    "pg": "^8.13.3",
+    "socket.io": "^4.8.1",
+    "winston": "^3.17.0"
   }
 }
