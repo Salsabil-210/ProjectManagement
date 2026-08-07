@@ -312,7 +312,7 @@ exports.deleteUser = async (req,res)=>{
         if(result.rows.length === 0){
             await db.query('ROLLBACK');
             return res.status(404).json({
-                sucess: false,
+                success: false,
                 message: `User Not found to delete`
             });
         }
@@ -320,7 +320,7 @@ exports.deleteUser = async (req,res)=>{
         await db.query('COMMIT');
         
         res.status(200).json({
-            sucess: true,
+            success: true,
             message: `User deleted Successfully`
         });
         
@@ -332,7 +332,7 @@ exports.deleteUser = async (req,res)=>{
     } catch(error){
       console.log('Error deleting the user:', error);
       res.status(500).json({
-          sucess: false,
+          success: false,
           message: `Error deleting the user: ${error.message}`
       });
     }

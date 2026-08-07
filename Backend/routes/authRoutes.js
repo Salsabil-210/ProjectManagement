@@ -29,6 +29,5 @@ router.get('/all', authenticateToken, isAdmin, userController.getAllUsers);
 router.get('/profile', authenticateToken, userController.getProfile);
 router.put('/profile', authenticateToken,isAdmin, validateProfileUpdate, userController.updateUsers);
 router.put('/change-password', authenticateToken, validateChangePassword, userController.changePassword);
-router.get('/profile', authenticateToken, userController.getProfile);
 
 module.exports = router;
