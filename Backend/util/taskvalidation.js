@@ -1,7 +1,7 @@
-const joi = require("joi");
+const Joi = require("joi");
 
-const taskSchema = joi.object({
-    name:joi.string()
+const taskSchema = Joi.object({
+    name:Joi.string()
     .trim()
     .min(1)
     .max(50)

@@ -3,9 +3,6 @@ const cors = require('cors');
 require('dotenv').config();
 const db = require('./config/db');
 const cookie = require('cookie-parser');
-const SocketIo = require ('socket.io');
-const fs = require('fs');
-const https = require('https');
 const http = require('http');
 
 const { Server } = require('socket.io');
@@ -14,12 +11,10 @@ const {
     loginLimiter, 
     registerLimiter, 
     apiLimiter, 
-    securityHeaders,
-    validateApiKey
+    securityHeaders
 } = require('./middleware/security');
 const authRoutes = require('./routes/authRoutes');
 const projectRoutes = require('./routes/projectRoutes');
-const authController = require('./controllers/authController');
 const taskRoutes = require('./routes/taskRoutes');
 const apikeyMiddleware = require('./middleware/apiKeyMiddleware');
 
@@ -33,15 +28,6 @@ const corsOptions = {
 };
 
 app.use(cors(corsOptions)); 
-
-// NOTE: تم التعليق على إنشاء سيرفر HTTPS بسبب مشكلة في قراءة ملفات الشهادة (key.pem و cert.pem)
-//ده عشان يقرا الملفات مشفره للسيكورتي
-// const server = https.createServer({
-//     key: fs.readFileSync('key.pem'),
-//     cert: fs.readFileSync('cert.pem')
-// }, app);
-
-
 
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -130,7 +116,7 @@ app.use('/api/tasks', apikeyMiddleware, taskRoutes);
 app.use((err, req, res, next) => {
     console.error('Unhandled error:', err);
     
-    if (err.code && err.code.startsWith('22') || err.code === '23505') {
+    if (err.code && (err.code.startsWith('22') || err.code === '23505')) {
         return res.status(400).json({
             success: false,
             message: 'Database validation error',
@@ -155,6 +141,7 @@ app.use((req, res) => {
 
 const PORT = process.env.PORT || 3000;
 
-server.listen(PORT, () => {
+server.listen(PORT, async () => {
     console.log(` Server running in ${process.env.NODE_ENV || "development"} mode on port ${PORT}`);
+    await testDatabaseConnection();
 });
