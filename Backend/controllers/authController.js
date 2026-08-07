@@ -3,8 +3,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
-const { generateSecureToken } = require('../util/passwordUtils');
-const cookie = require ('cookie-parser');
+const { generateSecureToken, secureTokenCompare } = require('../util/passwordUtils');
 const winston = require('winston');
 const { 
     generateAccessToken, 
@@ -14,10 +13,8 @@ const {
     clearTokenCookies,
     getRefreshTokenFromRequest 
 } = require('../util/tokenService');
-const tokenBlacklist = new Set();
+const { blacklistToken } = require('../util/tokenBlacklist');
 const failedLoginAttempts = {};
-const isAdmin = require('../middleware/authmiddleware');
-const { boolean } = require('joi');
 
 const logger = winston.createLogger({
     level: 'info',
@@ -28,39 +25,15 @@ const logger = winston.createLogger({
 });
 
 
-const generateEmailVerificationToken = () => {
-    return generateSecureToken();
-};
-
-const validateSecureToken = (providedToken, storedToken) => {
-    if (!providedToken || !storedToken) return false;
-    return crypto.timingSafeEqual(
-        Buffer.from(providedToken, 'utf8'),
-        Buffer.from(storedToken, 'utf8')
-    );
-};
-
-// const isTokenExpired = (expiresAt) => {
-//     return new Date() > new Date(expiresAt);
-// };
-
 
 exports.register = async (req, res) => {
     try {
-        const { name, surname, email, password, is_admin} = req.body;
+        const { name, surname, email, password } = req.body;
         
         const existingUser = await db.query(
             'SELECT id FROM users WHERE email = $1', 
             [email]
-        ); 
-        
-        if(is_admin == false){
-            return res.status(403).json({
-                sucess: false,
-                message:`Only admin can register`
-            });
-
-        }
+        );
         
         if (existingUser.rows.length > 0) {
             return res.status(400).json({
@@ -71,11 +44,12 @@ exports.register = async (req, res) => {
         
         const hashedPassword = await bcrypt.hash(password, 10);
 
+        // New registrations are always non-admin. Use addUser (admin-only) to create admin users.
         const newUser = await db.query(
             `INSERT INTO users (name, surname, email, password, is_admin) 
-             VALUES ($1, $2, $3, $4,$5) 
+             VALUES ($1, $2, $3, $4, false) 
              RETURNING id, name, surname, email, created_at, is_admin`,
-            [name, surname, email, hashedPassword,is_admin]
+            [name, surname, email, hashedPassword]
         );
         
         const user = newUser.rows[0];
@@ -173,7 +147,7 @@ exports.logout = async (req, res) => {
             accesstoken = req.body.accesstoken;
         }
         if (accesstoken) {
-            tokenBlacklist.add(accesstoken);
+            blacklistToken(accesstoken);
         }
         
         clearTokenCookies(res);
@@ -238,8 +212,9 @@ exports.updateUsers = async (req, res) => {
         values.push(email);
       }
       if (password) {
+        const hashedPassword = await bcrypt.hash(password, 12);
         fields.push(`password = $${idx++}`);
-        values.push(password);
+        values.push(hashedPassword);
       }
       if (typeof is_admin === 'boolean') {
         fields.push(`is_admin = $${idx++}`);
@@ -337,7 +312,7 @@ exports.deleteUser = async (req,res)=>{
         if(result.rows.length === 0){
             await db.query('ROLLBACK');
             return res.status(404).json({
-                sucess: false,
+                success: false,
                 message: `User Not found to delete`
             });
         }
@@ -345,7 +320,7 @@ exports.deleteUser = async (req,res)=>{
         await db.query('COMMIT');
         
         res.status(200).json({
-            sucess: true,
+            success: true,
             message: `User deleted Successfully`
         });
         
@@ -357,7 +332,7 @@ exports.deleteUser = async (req,res)=>{
     } catch(error){
       console.log('Error deleting the user:', error);
       res.status(500).json({
-          sucess: false,
+          success: false,
           message: `Error deleting the user: ${error.message}`
       });
     }
@@ -388,7 +363,7 @@ exports.verifyEmail = async (req, res) => {
 
         const user = userResult.rows[0];
 
-        if (!validateSecureToken(token, user.email_verification_token)) {
+        if (!secureTokenCompare(token, user.email_verification_token)) {
             return res.status(400).json({
                 success: false,
                 message: 'Invalid verification token'

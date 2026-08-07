@@ -1,8 +1,6 @@
-import db from '../config/db.js';
-import isAdmin from '../middleware/authmiddleware.js';
-import AddUser from '../controllers/authController.js';
+const db = require('../config/db');
 
-export async function isUsersExisting(user_ids) {
+async function isUsersExisting(user_ids) {
     if (!Array.isArray(user_ids)) user_ids = [user_ids];
     if (user_ids.length === 0) 
         return false;
@@ -13,7 +11,7 @@ export async function isUsersExisting(user_ids) {
     return result.rows.length === user_ids.length;
 }
 
-export async function isProjectExisting(project_id){
+async function isProjectExisting(project_id){
     const projectExist = await db.query(
         `SELECT id FROM projects WHERE id =$1`,
         [project_id]
@@ -21,7 +19,7 @@ export async function isProjectExisting(project_id){
     return projectExist.rows.length > 0;
 }
 
- export async function isUserInProject(project_id,user_id) {
+async function isUserInProject(project_id,user_id) {
     const result = await db.query(
       `SELECT  1 FROM project_users 
        WHERE project_id = $1 AND user_id = $2`,
@@ -30,7 +28,7 @@ export async function isProjectExisting(project_id){
     return result.rowCount > 0; 
   }
 
-  export const addProject = async (req, res) => {
+const addProject = async (req, res) => {
     try {
         const { name, description, start_date, end_date, user_ids } = req.body;
 
@@ -101,7 +99,7 @@ export async function isProjectExisting(project_id){
     }
 };
 
-export const getprojects = async (req, res) => {
+const getprojects = async (req, res) => {
     try {
         let projectsQuery;
         if (req.user.is_admin) {
@@ -146,7 +144,7 @@ export const getprojects = async (req, res) => {
     }
 };
 
-export const getProjectDetails = async (req, res) => {
+const getProjectDetails = async (req, res) => {
     try {
       const { id } = req.params;
       
@@ -157,7 +155,7 @@ export const getProjectDetails = async (req, res) => {
          LEFT JOIN project_users pu ON p.id = pu.project_id
          LEFT JOIN users u ON pu.user_id = u.id
          WHERE p.id = $1
-         GROUP BY p.id`,S
+         GROUP BY p.id`,
         [id]
       );
   
@@ -181,7 +179,7 @@ export const getProjectDetails = async (req, res) => {
     }
 };
    
-export const updateProject = async (req, res) => {
+const updateProject = async (req, res) => {
     try {
         const { name, description, start_date, end_date, user_ids } = req.body;
         const { id } = req.params;
@@ -262,7 +260,7 @@ export const updateProject = async (req, res) => {
     }
 };
 
-export const deleteProject = async (req, res) => {
+const deleteProject = async (req, res) => {
     try {
         const { id } = req.params;
 
@@ -290,7 +288,7 @@ export const deleteProject = async (req, res) => {
     }
 };
 
-export const adduserproject = async (req, res) => {
+const adduserproject = async (req, res) => {
     try {
         const { id } = req.params;
         const { user_ids } = req.body;
@@ -363,7 +361,7 @@ export const adduserproject = async (req, res) => {
     }
 };
 
-export const deleteUserproject = async (req, res) => {
+const deleteUserproject = async (req, res) => {
     const { user_id, id } = req.params;
     
     try {
@@ -408,7 +406,7 @@ export const deleteUserproject = async (req, res) => {
     }
 }
    
-export const getprojectUsers = async (req, res) => {
+const getprojectUsers = async (req, res) => {
     try {
         const { id } = req.params;
 
@@ -441,7 +439,7 @@ export const getprojectUsers = async (req, res) => {
     }
 }
 
-export const getprojectTasks = async(req,res) => {
+const getprojectTasks = async(req,res) => {
     try {
         const { id } = req.params;
        

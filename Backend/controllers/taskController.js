@@ -1,7 +1,7 @@
-import db from '../config/db.js';
-import { isProjectExisting, isUserInProject } from '../controllers/projectController.js';
+const db = require('../config/db');
+const { isProjectExisting, isUserInProject } = require('../controllers/projectController');
 
-export async function isUserExisting(user_id) {
+async function isUserExisting(user_id) {
     const result = await db.query(
         `SELECT id FROM users WHERE id = $1`,
         [user_id]
@@ -9,7 +9,7 @@ export async function isUserExisting(user_id) {
     return result.rows.length > 0;
 }
 
-export async function isTaskExist(task_id) {
+async function isTaskExist(task_id) {
     const result = await db.query(
         `SELECT id FROM tasks WHERE id = $1`,
         [task_id]
@@ -17,7 +17,7 @@ export async function isTaskExist(task_id) {
     return result.rows.length > 0;
 }
 
-export const addTask = async (req, res) => {
+const addTask = async (req, res) => {
     try {
         const { name,description, status , start_date, end_date, user_id, project_id , is_completed} = req.body;
 
@@ -39,7 +39,7 @@ export const addTask = async (req, res) => {
         const projectExists = await isProjectExisting(project_id)
           if(!projectExists){
              return res.status(404).json({
-                sucess:false,
+                success:false,
                 message:'project Not found to add!'
              });
           }
@@ -77,10 +77,17 @@ export const addTask = async (req, res) => {
     }
 };
 
-export const getTask = async (req, res) => {
+const getTask = async (req, res) => {
     try {
-        const { task_id } = req.params;
+        const { id } = req.params;
+        const user_id = req.user?.id;
 
+        if (!user_id) {
+            return res.status(401).json({
+                success: false,
+                message: 'Authentication required'
+            });
+        }
 
         if (!(await isUserExisting(user_id))) {
             return res.status(404).json({
@@ -89,7 +96,7 @@ export const getTask = async (req, res) => {
             });
         }
 
-        if (!(await isTaskExist(task_id))) {
+        if (!(await isTaskExist(id))) {
             return res.status(404).json({
                 success: false,
                 message: 'Task not found!'
@@ -100,8 +107,15 @@ export const getTask = async (req, res) => {
             `SELECT id, name,description ,status, is_completed, start_date, end_date, user_id, project_id 
              FROM tasks 
              WHERE id = $1 AND user_id = $2`,
-            [task_id, user_id]
+            [id, user_id]
         );
+
+        if (task.rows.length === 0) {
+            return res.status(403).json({
+                success: false,
+                message: 'Access denied or task not found for this user'
+            });
+        }
 
         return res.status(200).json({
             success: true,
@@ -117,12 +131,12 @@ export const getTask = async (req, res) => {
     }
 };
 
-export const updateTask = async (req, res) => {
+const updateTask = async (req, res) => {
     try {
         const { id } = req.params;
         const { name,description, status, is_completed, start_date, end_date, user_id } = req.body;
 
-        if (!name && !description && !status && !start_date && !end_date && !user_id) {
+        if (!name && !description && !status && is_completed === undefined && !start_date && !end_date && !user_id) {
             return res.status(400).json({ 
                 success: false, 
                 message: 'At least one update is required' 
@@ -182,13 +196,13 @@ export const updateTask = async (req, res) => {
     }
 };
 
-export const deleteTask = async (req,res) =>{
+const deleteTask = async (req,res) =>{
     try{
         const {id} = req.params;
         
         if(!(await isTaskExist(id))){
             return res.status(404).json({
-                sucess:false,
+                success:false,
                 message:`Task Not found !`
             });
         }
@@ -199,20 +213,20 @@ export const deleteTask = async (req,res) =>{
         );
 
         res.status(200).json({
-            sucess:true,
+            success:true,
             message:`Task Deleted Successfully`
         });
 
     }catch(error){
     console.error('Error Deleting the task',error);
     res.status(500).json({
-        sucess:false,
+        success:false,
         message:`Server Error During deleting task`
     });
     }
 }
 
-export const userStatustask = async (req, res) => {
+const userStatustask = async (req, res) => {
     try {
         const { id } = req.params;
         const { task_status } = req.body;
@@ -250,59 +264,52 @@ export const userStatustask = async (req, res) => {
     }
 };
 
-export const updatesUsertatus = async(req,res) =>{
- try{
-  const{id}=req.params;
-  const{task_status} = req.body;
-   
-  if(!req.user && req.user.task){
-    return res.status(403).json({
-        sucess:false,
-        message:`You are not related to this task`
+const getTasks = async (req, res) => {
+  try {
+    const tasks = await db.query('SELECT * FROM tasks');
+    res.status(200).json({
+       success: true,
+       data: tasks.rows
     });
-  }
-  if(!(await isTaskExist(task_id))){
-    return res.status(404).json({
-        sucess:false,
-        message:`Task Not found!`
-    });
-  }
-
-  const status = await db.query(
-    `UPDATE tasks SET status =$1 WHERE id =$2 `,
-    [status]
-  );
-
- }catch(error){
+  } catch (error) {
     console.error(error);
-    return res.status(500).json({
-      sucess:false,
-      message:`Server Error`
+    res.status(500).json({
+       success: false,
+       message: 'Server Error'
     });
-
-    
- }
-}
-
-export const getTasks = async (req, res) => {
-  const tasks = await db.query(
-    'SELECT * FROM tasks'
-);
-  res.status(200).json({
-     success: true,
-     data: tasks.rows
-     });
+  }
 };
 
-export const getTasksByProject = async (req, res) => {
-  const { projectId } = req.params;
-  const tasks = await db.query(
-    'SELECT * FROM tasks WHERE project_id = $1',
-     [projectId]);
+const getTasksByProject = async (req, res) => {
+  try {
+    const { projectId } = req.params;
+    const tasks = await db.query(
+      'SELECT * FROM tasks WHERE project_id = $1',
+       [projectId]
+    );
     res.status(200).json({ 
-    success: true,
-    data: tasks.rows 
+       success: true,
+       data: tasks.rows 
     });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+       success: false,
+       message: 'Server Error'
+    });
+  }
+};
+
+module.exports = {
+  isUserExisting,
+  isTaskExist,
+  addTask,
+  getTask,
+  updateTask,
+  deleteTask,
+  userStatustask,
+  getTasks,
+  getTasksByProject
 };
 
 

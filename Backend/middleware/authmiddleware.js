@@ -1,6 +1,6 @@
 const jwt = require("jsonwebtoken");
 const db = require('../config/db');
-const tokenBlacklist = new Set();
+const { isTokenBlacklisted, blacklistToken } = require('../util/tokenBlacklist');
 
 const authenticateToken = async (req, res, next) => {
     let accessToken;
@@ -32,7 +32,7 @@ const authenticateToken = async (req, res, next) => {
 
         const decoded = jwt.verify(accessToken, secretKey);
 
-        if (tokenBlacklist.has(accessToken)) {
+        if (isTokenBlacklisted(accessToken)) {
             return res.status(401).json({
                 success: false,
                 message: 'Access token has been invalidated',
@@ -115,8 +115,7 @@ const isAdmin = (req, res, next) => {
 };
 
 const invalidateToken = (token) => {
-    tokenBlacklist.add(token);
-    console.log(`Token invalidated: ${token.substring(0, 10)}...`);
+    blacklistToken(token);
 };
 
 module.exports = { 
